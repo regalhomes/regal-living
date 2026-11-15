@@ -110,9 +110,22 @@
 .gallery-photo-placeholder small{font-size:12px;letter-spacing:0;text-transform:none}
 .gallery-frame.has-photo .gallery-photo-placeholder{display:none}
 @media(prefers-reduced-motion:reduce){.gallery-frame{transition:none}}
+
+/* Maintenance gate: hidden website until live backend check succeeds. */
+html:not(.regal-site-ready) body > :not(#regal-maintenance-gate){display:none!important}
+html.regal-maintenance-active body > :not(#regal-maintenance-gate){display:none!important}
+#regal-maintenance-gate{position:fixed;inset:0;z-index:99999;background:#f7f6f2;color:#101c32;display:flex;align-items:center;justify-content:center;padding:25px;text-align:center;font-family:'DM Sans',Arial,sans-serif}
+html.regal-site-ready:not(.regal-maintenance-active) #regal-maintenance-gate{display:none}
+.regal-maintenance-card{max-width:460px;width:100%;padding:42px 25px;background:white;border:1px solid #e9e4da;border-radius:20px;box-shadow:0 16px 50px #101c3215}
+.regal-maintenance-symbol{font-size:44px;color:#c6a45b;margin-bottom:15px}
+.regal-maintenance-card h1{font:600 36px/1.15 'Cormorant Garamond',Georgia,serif;margin:0 0 15px}
+.regal-maintenance-card p{font-size:14px;line-height:1.75;color:#667487}
+#regal-maintenance-retry{margin-top:16px;background:#c6a45b;color:#101c32;border:0;border-radius:8px;padding:12px 24px;font-weight:700;cursor:pointer}
 </style>
 </head>
 <body>
+<div id="regal-maintenance-gate" role="status" aria-live="polite"><div class="regal-maintenance-card"><div class="regal-maintenance-symbol">✦</div><h1 id="regal-maintenance-title">Checking System Status</h1><p id="regal-maintenance-message">Please wait while we check the Regal Living system.</p><button id="regal-maintenance-retry" type="button" hidden>Try Again</button></div></div>
+
 <header><nav><strong>REGAL <span>LIVING</span></strong><a href="#properties">PROPERTIES</a><a href="#contact">CONTACT</a></nav><div class="hero"><div class="eyebrow">Premium homes & stays</div><h1>Find your place<br>to stay.</h1><p>Explore our properties and discover each space through its photo gallery.</p></div></header>
 <main id="properties"><div class="intro"><div class="eyebrow">Our Collection</div><h2>Explore Our Properties</h2><p>Swipe photos to explore each space. Unit information is updated from our management system.</p></div><div id="list"></div></main>
 <section class="contact" id="contact"><div class="eyebrow">Get in touch</div><h2>Interested in a unit?</h2><p>Contact Regal Living for current availability and confirmed rental rates.</p><button class="btn" type="button" disabled style="border:0;opacity:.65;cursor:not-allowed">HELP DESK · COMING SOON</button></section><footer>© 2026 Regal Living · A Place to Call Home</footer>
@@ -136,6 +149,52 @@ const LOCAL_PROPERTIES=[
 ];
 // Paste your deployed Google Apps Script /exec URL below (not /dev).
 const PUBLIC_API_URL = 'https://script.google.com/macros/s/AKfycbygIMXSFD68RCnGOS_J8VnBWcgv_1SoqQI5-ONaHJaSnZNMj5-3Mg6w-kxpqVMUlHm4Cg/exec';
+
+let regalMaintenanceActive = true;
+let regalMaintenanceVerified = false;
+let regalMaintenanceChecking = false;
+const regalMaintenanceTitle = document.getElementById('regal-maintenance-title');
+const regalMaintenanceMessage = document.getElementById('regal-maintenance-message');
+const regalMaintenanceRetry = document.getElementById('regal-maintenance-retry');
+async function checkRegalMaintenance() {
+  if (regalMaintenanceChecking) return false;
+  regalMaintenanceChecking = true;
+  try {
+    const url = new URL(PUBLIC_API_URL);
+    url.searchParams.set('action', 'maintenanceStatus');
+    url.searchParams.set('_t', String(Date.now()));
+    const response = await fetch(url.toString(), {cache:'no-store',redirect:'follow',signal:AbortSignal.timeout(15000)});
+    if (!response.ok) throw new Error('HTTP '+response.status);
+    const data = await response.json();
+    if (data.success !== true || typeof data.maintenanceEnabled !== 'boolean') throw new Error('Invalid maintenance response');
+    regalMaintenanceVerified = true;
+    regalMaintenanceActive = data.maintenanceEnabled;
+    document.documentElement.classList.toggle('regal-maintenance-active', regalMaintenanceActive);
+    document.documentElement.classList.add('regal-site-ready');
+    regalMaintenanceTitle.textContent = 'System Under Maintenance';
+    regalMaintenanceMessage.textContent = data.message || 'Our developer is currently performing system maintenance. We apologize for the inconvenience. Please try again later.';
+    regalMaintenanceRetry.hidden = true;
+    if (regalMaintenanceActive) closeDialog();
+    return !regalMaintenanceActive;
+  } catch (error) {
+    console.error('Maintenance status check failed:',error);
+    regalMaintenanceVerified = false;
+    regalMaintenanceActive = true;
+    document.documentElement.classList.add('regal-maintenance-active','regal-site-ready');
+    regalMaintenanceTitle.textContent = 'System Maintenance Notice';
+    regalMaintenanceMessage.textContent = 'System access is temporarily unavailable while we check the maintenance status. Please try again shortly.';
+    regalMaintenanceRetry.hidden = false;
+    closeDialog();
+    return false;
+  } finally {regalMaintenanceChecking = false;}
+}
+regalMaintenanceRetry.addEventListener('click',async()=>{
+  regalMaintenanceRetry.hidden=true;
+  regalMaintenanceTitle.textContent='Checking Maintenance Status';
+  const available=await checkRegalMaintenance();
+  if(available) loadListings();
+});
+
 const backdrop=document.getElementById('dialogBackdrop');
 const dialogTitle=document.getElementById('dialogTitle');
 const dialogBody=document.getElementById('dialogBody');
@@ -203,6 +262,7 @@ function showDetails(property,unit){
 // Server must validate all fields and save requests as Pending.
 const BOOKING_REQUEST_URL = PUBLIC_API_URL;
 function showBooking(property,unit){
+  if(!regalMaintenanceVerified || regalMaintenanceActive) return;
   dialogBody.replaceChildren();
   backdrop.querySelector('.dialog').classList.add('booking-dialog');
   showDialog('Reserve Your Stay');
@@ -256,6 +316,7 @@ function showBooking(property,unit){
   form.append(feedback);dialogBody.append(form);
   form.onsubmit=async e=>{
     e.preventDefault();
+    if(!(await checkRegalMaintenance())) {feedback.textContent="Bookings are temporarily unavailable.";return;}
     const checkIn=new Date(`${date.input.value}T${time.input.value}:00`);
     if(!Number.isFinite(checkIn.getTime())||checkIn<=new Date()){
       feedback.className='booking-feedback error';feedback.textContent='Choose a future check-in date and time.';return;
@@ -585,6 +646,7 @@ function renderListings(apiProperties = []) {
 }
 
 async function loadListings() {
+  if(!regalMaintenanceVerified || regalMaintenanceActive) return;
   list.replaceChildren(element('p', 'load-status', 'Loading published properties…'));
   if (!PUBLIC_API_URL.startsWith('https://script.google.com/macros/s/')) {
     list.replaceChildren(element('p', 'load-status', 'Property listings are temporarily unavailable.'));
@@ -597,6 +659,7 @@ async function loadListings() {
     const response = await fetch(url.toString(), {redirect: 'follow', cache: 'no-store'});
     if (!response.ok) throw new Error('HTTP ' + response.status);
     const data = await response.json();
+    if (data.maintenanceEnabled === true) {await checkRegalMaintenance();return;}
     if (data.success !== true || !Array.isArray(data.properties)) throw new Error('Invalid API response');
     publishedUnitPhotos = new Map();
     if (Array.isArray(data.unitPhotos)) {
@@ -614,6 +677,11 @@ async function loadListings() {
   }
 }
 
-loadListings();
+(async()=>{if(await checkRegalMaintenance()) await loadListings();})();
+setInterval(async()=>{
+  const wasBlocked = !regalMaintenanceVerified || regalMaintenanceActive;
+  const available = await checkRegalMaintenance();
+  if(available && wasBlocked) await loadListings();
+},20000);
 </script>
 </body></html>
