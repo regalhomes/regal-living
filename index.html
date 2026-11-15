@@ -566,41 +566,39 @@ function makePropertyCard(property) {
   return section;
 }
 
-// Property order is fixed for the featured collection, regardless of API row order.
-// All published properties not in the featured list appear afterward.
-// Property and unit facts always come from the public API; local fallback cards
-// show "not yet published" rather than inventing rates or availability.
+// Display only published properties returned by the live backend.
 const FEATURED_PROPERTY_SLUGS = ['regal-homestay', 'regal-homes', 'regal-rooms'];
-function renderListings(apiProperties=[]) {
-  const published=Array.isArray(apiProperties)?apiProperties:[];
-  const used=new Set();
-  const featured=FEATURED_PROPERTY_SLUGS.map(slug=>{
-    const local=LOCAL_PROPERTIES.find(p=>p.slug===slug);
-    if (!local) return null;
-    const index=published.findIndex(p=>norm(p.name)===norm(local.name));
-    if (index>=0) {
-      used.add(index);
-      const matching=published[index];
-      return {...matching,name:local.name,units:Array.isArray(matching.units)?matching.units:[]};
-    }
-    return {name:local.name,location:'Location to be updated',units:[]};
-  }).filter(Boolean);
-  const others=published.filter((p,i)=>!used.has(i));
+function renderListings(apiProperties = []) {
+  const published = Array.isArray(apiProperties) ? apiProperties : [];
+  const priority = name => {
+    const local = LOCAL_PROPERTIES.find(p => norm(p.name) === norm(name));
+    const index = local ? FEATURED_PROPERTY_SLUGS.indexOf(local.slug) : -1;
+    return index < 0 ? FEATURED_PROPERTY_SLUGS.length : index;
+  };
+  const sorted = published.slice().sort((a, b) => priority(a.name) - priority(b.name));
   list.replaceChildren();
-  [...featured,...others].forEach(p=>list.append(makePropertyCard(p)));
+  if (!sorted.length) {
+    list.append(element('p', 'load-status', 'No properties available.'));
+    return;
+  }
+  sorted.forEach(property => list.append(makePropertyCard(property)));
 }
 
 async function loadListings() {
-  // Render placeholders immediately; refresh published units and Drive photos from API.
-  renderListings();
-  if (!PUBLIC_API_URL.startsWith('https://script.google.com/macros/s/')) return;
+  list.replaceChildren(element('p', 'load-status', 'Loading published properties…'));
+  if (!PUBLIC_API_URL.startsWith('https://script.google.com/macros/s/')) {
+    list.replaceChildren(element('p', 'load-status', 'Property listings are temporarily unavailable.'));
+    return;
+  }
   try {
-    const response=await fetch(PUBLIC_API_URL+'?action=publicListings',{redirect:'follow'});
-    if(!response.ok)throw new Error('HTTP '+response.status);
-    const data=await response.json();
-    if(!data.success || !Array.isArray(data.properties))throw new Error('Invalid API response');
+    const url = new URL(PUBLIC_API_URL);
+    url.searchParams.set('action', 'publicListings');
+    url.searchParams.set('_', String(Date.now()));
+    const response = await fetch(url.toString(), {redirect: 'follow', cache: 'no-store'});
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const data = await response.json();
+    if (data.success !== true || !Array.isArray(data.properties)) throw new Error('Invalid API response');
     publishedUnitPhotos = new Map();
-    // Optional publicListings response: unitPhotos: [{Unit_ID, Photo_URL, Display_Order}, ...]
     if (Array.isArray(data.unitPhotos)) {
       for (const photo of data.unitPhotos) {
         const id = String(photo.Unit_ID || photo.unitId || '').trim();
@@ -610,9 +608,9 @@ async function loadListings() {
       }
     }
     renderListings(data.properties);
-  } catch(error) {
-    console.error('Regal Living public listings error:',error);
-    // Keep the locally hosted gallery visible if the API is temporarily unavailable.
+  } catch (error) {
+    console.error('Regal Living public listings error:', error);
+    list.replaceChildren(element('p', 'load-status', 'Unable to load properties. Please refresh the page.'));
   }
 }
 
