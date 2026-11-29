@@ -261,11 +261,25 @@ function showDetails(property,unit){
 // Public booking endpoint is handled by the deployed Apps Script backend.
 // Server must validate all fields and save requests as Pending.
 const BOOKING_REQUEST_URL = PUBLIC_API_URL;
-function showBooking(property,unit){
+function showBooking(property,unit,bookingType){
+  if(!regalMaintenanceVerified || regalMaintenanceActive) return;
+  if(!bookingType){
+    dialogBody.replaceChildren();
+    backdrop.querySelector('.dialog').classList.add('booking-dialog');
+    showDialog('Choose Your Stay');
+    dialogBody.append(element('p','booking-subtitle',property.name+' · '+unit.name));
+    for(const [type,label,rate] of [['Hourly','Short-Term Stay',unit.hourlyRate],['Monthly','Long-Term Stay',unit.monthlyRate]]){
+      const btn=element('button','booking-confirm',label+' · '+money(rate)+(type==='Hourly'?' / hour':' / month'));
+      btn.type='button';btn.disabled=!(Number(rate)>0);btn.style.cssText='display:block;width:100%;margin:12px 0';
+      btn.onclick=()=>showBooking(property,unit,type);dialogBody.append(btn);
+    }
+    return;
+  }
+  const monthly=bookingType==='Monthly';
   if(!regalMaintenanceVerified || regalMaintenanceActive) return;
   dialogBody.replaceChildren();
   backdrop.querySelector('.dialog').classList.add('booking-dialog');
-  showDialog('Reserve Your Stay');
+  showDialog(monthly?'Long-Term Stay':'Short-Term Stay');
   dialogBody.append(element('p','booking-subtitle',property.name+(unit.name!==property.name?' · '+unit.name:'')));
   const form=element('form');
   function field(label,type,required=true){
@@ -277,14 +291,14 @@ function showBooking(property,unit){
   const name=field('Full Name','text');name.input.maxLength=100;
   const email=field('Email Address','email');email.input.autocomplete='email';
   const date=field('Check-in Date','date');
-  const localToday=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+  const localToday=()=>new Date(Date.now()+8*3600000).toISOString().slice(0,10);
   date.input.min=localToday();
   const time=field('Check-in Time','time');time.input.value='13:00';
   const durationBox=element('div','booking-field');
   const durationLabel=element('label','','Duration');
   const duration=document.createElement('select');
-  [1,2,3,4,5,6,8,12,24].forEach(h=>{const opt=element('option','',h+' '+(h===1?'Hour':'Hours'));opt.value=String(h);duration.append(opt)});
-  duration.value='3';durationLabel.append(duration);durationBox.append(durationLabel);
+  (monthly?Array.from({length:12},(_,i)=>i+1):[1,2,3,4,5,6,8,12,24]).forEach(h=>{const opt=element('option','',h+' '+(monthly?(h===1?'Month':'Months'):(h===1?'Hour':'Hours')));opt.value=String(h);duration.append(opt)});
+  duration.value=monthly?'1':'3';durationLabel.append(duration);durationBox.append(durationLabel);
   const notes=field('Additional Notes (optional)','text',false);notes.input.maxLength=300;
   form.append(name.box,email.box,date.box);
   const times=element('div','booking-grid');times.append(time.box,durationBox);form.append(times,notes.box);
@@ -295,14 +309,24 @@ function showBooking(property,unit){
   }
   summaryRow('Property',property.name);
   const dateValue=summaryRow('Check-in','Select a date');
-  const durationValue=summaryRow('Duration','3 hours');
+  const durationValue=summaryRow('Duration','');
+  const checkoutValue=summaryRow('Check-out','—');
   summaryRow('Approval','Required');
   const totalValue=summaryRow('Estimated total','—','total');
-  const rateNumber=Number(String(unit.hourly||'').replace(/[^0-9.]/g,''));
-  const rateKnown=/^₱/.test(String(unit.hourly||''))&&Number.isFinite(rateNumber)&&rateNumber>0;
+  const rateNumber=Number(monthly?unit.monthlyRate:unit.hourlyRate);
+  const rateKnown=Number.isFinite(rateNumber)&&rateNumber>0;
+  function checkout(){
+    const d=new Date(date.input.value+'T'+time.input.value+':00Z');
+    if(!Number.isFinite(d.getTime()))return null;
+    const day=d.getUTCDate();
+    if(monthly){d.setUTCMonth(d.getUTCMonth()+Number(duration.value));if(d.getUTCDate()!==day)return null;}
+    else d.setUTCHours(d.getUTCHours()+Number(duration.value));
+    return d;
+  }
   function refresh(){
     dateValue.textContent=date.input.value?date.input.value+' · '+time.input.value:'Select a date';
-    durationValue.textContent=duration.value+' hours';
+    durationValue.textContent=duration.value+(monthly?' month(s)':' hour(s)');
+    const end=checkout();checkoutValue.textContent=end?end.toISOString().slice(0,16).replace('T',' · '):'Select a valid period';
     totalValue.textContent=rateKnown?'₱'+(rateNumber*Number(duration.value)).toLocaleString('en-PH')+' (estimate)':'Confirm rate with owner';
   }
   [date.input,time.input,duration].forEach(el=>el.addEventListener('change',refresh));refresh();
@@ -317,7 +341,8 @@ function showBooking(property,unit){
   form.onsubmit=async e=>{
     e.preventDefault();
     if(!(await checkRegalMaintenance())) {feedback.textContent="Bookings are temporarily unavailable.";return;}
-    const checkIn=new Date(`${date.input.value}T${time.input.value}:00`);
+    const checkIn=new Date(`${date.input.value}T${time.input.value}:00+08:00`);
+    if(!checkout() || !rateKnown){feedback.textContent='Choose a valid booking period and rate.';return;}
     if(!Number.isFinite(checkIn.getTime())||checkIn<=new Date()){
       feedback.className='booking-feedback error';feedback.textContent='Choose a future check-in date and time.';return;
     }
@@ -327,7 +352,7 @@ function showBooking(property,unit){
       return;
     }
     // The endpoint must enforce owner authorization, conflict checks, rate validation and anti-spam.
-    const payload={action:'createPublicBookingRequest',propertyId:property.id||property.propertyId||'',unitId:unit.id||unit.unitId||'',propertyName:property.name,unitName:unit.name,guestName:name.input.value.trim(),guestEmail:email.input.value.trim(),checkIn:date.input.value+'T'+time.input.value,durationHours:Number(duration.value),notes:notes.input.value.trim()};
+    const payload={action:'createPublicBookingRequest',propertyId:property.id||property.propertyId||'',unitId:unit.id||unit.unitId||'',propertyName:property.name,unitName:unit.name,guestName:name.input.value.trim(),guestEmail:email.input.value.trim(),checkIn:date.input.value+'T'+time.input.value,bookingType,...(monthly?{durationMonths:Number(duration.value)}:{durationHours:Number(duration.value)}),notes:notes.input.value.trim()};
     // Catch missing public identifiers before sending a request.
     if (!payload.propertyId || !payload.unitId) {
       feedback.className='booking-feedback error';
@@ -597,10 +622,10 @@ function makePropertyCard(property) {
     view.onclick=()=>showDetails(property,displayUnit);
     const canBook=hasPublishedUnits && !!(unit.unitId||unit.id) &&
       !!(property.propertyId||property.id) &&
-      ['available','vacant','open'].includes(normalizedStatus) &&
-      Number(unit.hourlyRate)>0;
+      ['available','vacant','open','reserved','occupied'].includes(normalizedStatus) &&
+      (Number(unit.hourlyRate)>0 || Number(unit.monthlyRate)>0);
     book.disabled=!canBook;
-    book.title=canBook?'Request a booking':'Booking is available only for published, available units with a valid hourly rate';
+    book.title=canBook?'Request a booking':'Booking requires a published unit and valid rate';
     book.onclick=canBook?()=>showBooking(property,displayUnit):null;
     rebuildPhotos();
   }
@@ -645,12 +670,14 @@ function renderListings(apiProperties = []) {
   sorted.forEach(property => list.append(makePropertyCard(property)));
 }
 
+let listingsBusy=false, listingsSignature='';
 async function loadListings() {
-  if(!regalMaintenanceVerified || regalMaintenanceActive) return;
-  list.replaceChildren(element('p', 'load-status', 'Loading published properties…'));
+  if(listingsBusy || !regalMaintenanceVerified || regalMaintenanceActive) return;
+  listingsBusy=true;
+  if(!listingsSignature) list.replaceChildren(element('p', 'load-status', 'Loading published properties…'));
   if (!PUBLIC_API_URL.startsWith('https://script.google.com/macros/s/')) {
     list.replaceChildren(element('p', 'load-status', 'Property listings are temporarily unavailable.'));
-    return;
+    listingsBusy=false;return;
   }
   try {
     const url = new URL(PUBLIC_API_URL);
@@ -661,6 +688,9 @@ async function loadListings() {
     const data = await response.json();
     if (data.maintenanceEnabled === true) {await checkRegalMaintenance();return;}
     if (data.success !== true || !Array.isArray(data.properties)) throw new Error('Invalid API response');
+    if(!regalMaintenanceVerified || regalMaintenanceActive)return;
+    const signature=JSON.stringify([data.properties,data.unitPhotos]);
+    if(signature===listingsSignature)return;
     publishedUnitPhotos = new Map();
     if (Array.isArray(data.unitPhotos)) {
       for (const photo of data.unitPhotos) {
@@ -671,10 +701,12 @@ async function loadListings() {
       }
     }
     renderListings(data.properties);
+    listingsSignature=signature;
   } catch (error) {
     console.error('Regal Living public listings error:', error);
+    listingsSignature='';
     list.replaceChildren(element('p', 'load-status', 'Unable to load properties. Please refresh the page.'));
-  }
+  } finally {listingsBusy=false;}
 }
 
 (async()=>{if(await checkRegalMaintenance()) await loadListings();})();
@@ -683,5 +715,6 @@ setInterval(async()=>{
   const available = await checkRegalMaintenance();
   if(available && wasBlocked) await loadListings();
 },20000);
+setInterval(()=>{if(!document.hidden)loadListings();},15000);
 </script>
 </body></html>
