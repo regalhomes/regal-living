@@ -121,6 +121,11 @@ html.regal-site-ready:not(.regal-maintenance-active) #regal-maintenance-gate{dis
 .regal-maintenance-card h1{font:600 36px/1.15 'Cormorant Garamond',Georgia,serif;margin:0 0 15px}
 .regal-maintenance-card p{font-size:14px;line-height:1.75;color:#667487}
 #regal-maintenance-retry{margin-top:16px;background:#c6a45b;color:#101c32;border:0;border-radius:8px;padding:12px 24px;font-weight:700;cursor:pointer}
+
+/* Full property photo gallery: square viewport, no cropping */
+.gallery { width:100% !important; height:auto !important; aspect-ratio:1 / 1 !important; background:#e7edf2; }
+.gallery .gallery-frame { inset:0 !important; width:100% !important; height:100% !important; }
+.gallery img.gallery-image { display:block !important; width:100% !important; height:100% !important; max-width:100% !important; max-height:100% !important; object-fit:contain !important; object-position:center !important; transform:none !important; }
 </style>
 </head>
 <body>
