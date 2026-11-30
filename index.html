@@ -122,10 +122,15 @@ html.regal-site-ready:not(.regal-maintenance-active) #regal-maintenance-gate{dis
 .regal-maintenance-card p{font-size:14px;line-height:1.75;color:#667487}
 #regal-maintenance-retry{margin-top:16px;background:#c6a45b;color:#101c32;border:0;border-radius:8px;padding:12px 24px;font-weight:700;cursor:pointer}
 
-/* Full property photo gallery: square viewport, no cropping */
-.gallery { width:100% !important; height:auto !important; aspect-ratio:1 / 1 !important; background:#e7edf2; }
-.gallery .gallery-frame { inset:0 !important; width:100% !important; height:100% !important; }
-.gallery img.gallery-image { display:block !important; width:100% !important; height:100% !important; max-width:100% !important; max-height:100% !important; object-fit:contain !important; object-position:center !important; transform:none !important; }
+/* Adaptive photo gallery: original proportions, crossfade. */
+.gallery { width:100%; height:auto; aspect-ratio:4 / 3; background:#e7edf2; }
+.gallery .gallery-frame { inset:0; width:100%; height:100%; transition:opacity 1000ms ease-in-out; }
+.gallery img.gallery-image { display:block; width:100%; height:100%; object-fit:contain; object-position:center; transform:none; transition:none; }
+.gallery .gallery-frame.instant-hide { transition:none; }
+.gallery .gallery-frame.exiting { transition:none; }
+.gallery .gallery-frame { background:#e7edf2; }
+.gallery img[hidden] { display:none; }
+@media(prefers-reduced-motion:reduce){.gallery .gallery-frame{transition:none}}
 </style>
 </head>
 <body>
@@ -501,25 +506,23 @@ function makePropertyCard(property) {
   section.append(gallery,details,dots);
 
    let photoIndex=0, photos=[], dotButtons=[];
-   let fadeCleanupTimer=null;
-   const AUTO_SLIDE_MS = 3000;
-   let autoSlideTimer = null;
-   function stopAutoSlide() {
-     if (autoSlideTimer !== null) clearInterval(autoSlideTimer);
-     autoSlideTimer = null;
-   }
-   function startAutoSlide() {
+   let fadeCleanupTimer=null, transitioning=false;
+   const AUTO_SLIDE_MS=2000;
+   let autoSlideTimer=null;
+   function stopAutoSlide(){clearTimeout(autoSlideTimer);autoSlideTimer=null;}
+   function startAutoSlide(){
      stopAutoSlide();
-     if (photos.length < 2 || !section.isConnected) return;
-     autoSlideTimer = setInterval(() => {
-       if (!section.isConnected) { stopAutoSlide(); return; }
-       if (document.hidden) return;
-       go(photoIndex + 1);
-     }, AUTO_SLIDE_MS);
+     if(photos.length<2 || !section.isConnected || transitioning)return;
+     autoSlideTimer=setTimeout(()=>{
+       if(!section.isConnected)return;
+       if(document.hidden){startAutoSlide();return;}
+       go(photoIndex+1);
+     },AUTO_SLIDE_MS);
    }
-   function manuallyGo(index) {
-     go(index);
-     startAutoSlide(); // Allow a full 3 seconds after a manual swipe or dot click.
+   function manuallyGo(index){if(!transitioning)go(index);}
+   function fitGallery(frame){
+     const img=frame?.querySelector('img');
+     gallery.style.aspectRatio=img && img.naturalWidth && img.naturalHeight ? `${img.naturalWidth} / ${img.naturalHeight}` : '4 / 3';
    }
    function photoPaths() {
      const unit = units[unitIndex];
@@ -538,43 +541,40 @@ function makePropertyCard(property) {
      // No local image fallback: a unit with no Drive photos shows a placeholder.
      return dynamicPaths;
    }
-   function go(index) {
-     if (!photos.length) return;
+   function go(index,initial=false){
+     if(!photos.length || transitioning)return;
      const nextIndex=(index+photos.length)%photos.length;
-     const previousIndex=photoIndex;
-     if (fadeCleanupTimer !== null) { clearTimeout(fadeCleanupTimer); fadeCleanupTimer=null; }
-     // Keep the outgoing frame fully visible beneath the incoming frame.
-     // This prevents the gallery's empty-state icon from flashing mid-fade.
-     photos.forEach((frame,i)=>{
-       frame.classList.remove('active','exiting');
-       frame.setAttribute('aria-hidden',i===nextIndex?'false':'true');
-     });
-     if (nextIndex !== previousIndex && photos[previousIndex]) {
-       photos[previousIndex].classList.add('exiting');
+     stopAutoSlide();
+     const incoming=photos[nextIndex], outgoing=photos[photoIndex];
+     const delay=matchMedia('(prefers-reduced-motion: reduce)').matches?0:1000;
+     if(!initial && nextIndex===photoIndex){startAutoSlide();return;}
+     if(!initial && !incoming.classList.contains('has-photo') && !incoming.querySelector('img').hidden){startAutoSlide();return;}
+     transitioning=true;
+     if(!initial){
+       outgoing.classList.add('exiting');
+       outgoing.classList.remove('active');
      }
      photoIndex=nextIndex;
-     const incoming=photos[nextIndex];
-     // Force the incoming frame to start at opacity 0 before animating to 1.
+     if(initial)fitGallery(incoming);
+     incoming.classList.remove('exiting');
      void incoming.offsetWidth;
      incoming.classList.add('active');
-     if (nextIndex !== previousIndex) {
-       fadeCleanupTimer=setTimeout(()=>{
-         photos.forEach(frame=>frame.classList.remove('exiting'));
-         fadeCleanupTimer=null;
-       },1650);
-     }
+     photos.forEach((frame,i)=>frame.setAttribute('aria-hidden',String(i!==nextIndex)));
      dotButtons.forEach((d,i)=>{
-       const active=i===photoIndex;
-       d.classList.toggle('active',active);
-       d.setAttribute('aria-current',active?'true':'false');
-       d.setAttribute('aria-label',`Photo ${i+1} of ${photos.length}`);
+       d.classList.toggle('active',i===nextIndex);
+       d.setAttribute('aria-current',String(i===nextIndex));
      });
+     fadeCleanupTimer=setTimeout(()=>{
+       if(!initial){outgoing.classList.add('instant-hide');outgoing.classList.remove('exiting');void outgoing.offsetWidth;outgoing.classList.remove('instant-hide');}
+       fitGallery(incoming);
+       fadeCleanupTimer=null;transitioning=false;startAutoSlide();
+     },initial?0:delay);
    }
    function rebuildPhotos() {
      stopAutoSlide();
      if (fadeCleanupTimer !== null) { clearTimeout(fadeCleanupTimer); fadeCleanupTimer=null; }
      photos.forEach(p=>p.remove());
-     photos=[]; dotButtons=[]; dots.replaceChildren();
+     photos=[]; dotButtons=[]; dots.replaceChildren(); transitioning=false; gallery.style.aspectRatio="4 / 3";
      const paths=photoPaths();
      paths.forEach((path,i)=>{
        const frame=element('div','gallery-frame');
@@ -587,9 +587,9 @@ function makePropertyCard(property) {
        img.className='gallery-image';
        img.src=path;
        img.alt=property.name+' unit '+(unitIndex+1)+' photo '+(i+1);
-       img.loading=i<2?'eager':'lazy';
+       img.loading='eager';
        img.decoding='async';
-       img.onload=()=>{frame.classList.add('has-photo')};
+       img.onload=()=>{frame.classList.add('has-photo');if(!transitioning && frame===photos[photoIndex] && frame.classList.contains('active')){fitGallery(frame);startAutoSlide();}};
        img.onerror=()=>{frame.classList.remove('has-photo');img.hidden=true};
        frame.append(img);
        gallery.append(frame);photos.push(frame);
@@ -602,8 +602,7 @@ function makePropertyCard(property) {
        }
      });
      gallery.classList.toggle('has-frames',photos.length>0);
-     photoIndex=0;go(0);
-     queueMicrotask(startAutoSlide);
+     photoIndex=0;go(0,true);
    }
   function updateUnit() {
     const unit=units[unitIndex];
