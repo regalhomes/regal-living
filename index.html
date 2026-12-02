@@ -285,6 +285,13 @@ function showBooking(property,unit,bookingType){
       btn.type='button';btn.disabled=!(Number(rate)>0);btn.style.cssText='display:block;width:100%;margin:12px 0';
       btn.onclick=()=>showBooking(property,unit,type);dialogBody.append(btn);
     }
+    for(const pkg of (unit.packages||[])){
+      const btn=element('button','booking-confirm',pkg.packageName+' · '+money(pkg.regularRate));
+      btn.type='button';btn.style.cssText='display:block;width:100%;margin:12px 0;padding:12px;border-radius:9px';
+      btn.onclick=()=>showPackagePreview(property,unit,pkg);dialogBody.append(btn);
+      if(pkg.promoRate>0) dialogBody.append(element('p','booking-note','Promo '+money(pkg.promoRate)+' · '+pkg.promoStart+' to '+pkg.promoEnd));
+    }
+    const demo=element('button','booking-cancel','Preview payment flow (demo)');demo.type='button';demo.style.cssText='width:100%;padding:12px;border-radius:9px';demo.onclick=()=>showPaymentDemo(property,unit);dialogBody.append(demo);
     return;
   }
   const monthly=bookingType==='Monthly';
@@ -424,6 +431,42 @@ function showBooking(property,unit,bookingType){
       if(!confirm.disabled || serverRejected){confirm.disabled=false;confirm.textContent='Confirm';}
     }
   };
+}
+
+
+function showPackagePreview(property,unit,pkg){
+  dialogBody.replaceChildren();showDialog('Package Preview');
+  dialogBody.append(element('p','booking-subtitle',property.name+' · '+unit.name));
+  dialogBody.append(element('h3','',pkg.packageName));
+  dialogBody.append(element('p','','Duration: '+pkg.duration+' '+pkg.durationType));
+  dialogBody.append(element('p','','Regular rate: '+money(pkg.regularRate)));
+  if(pkg.promoRate>0)dialogBody.append(element('p','','Promo: '+money(pkg.promoRate)+' · '+pkg.promoStart+' to '+pkg.promoEnd));
+  if(pkg.scheduleType==='Fixed')dialogBody.append(element('p','','Check-in '+pkg.checkInTime+' · Check-out '+pkg.checkOutTime));
+  dialogBody.append(element('p','','Included guests: '+pkg.includedGuests+' · Overtime: '+money(pkg.overtimeRate)));
+  dialogBody.append(element('p','','Preview only. Package checkout is not enabled here.'));
+  const next=element('button','submit','Preview payment');next.onclick=()=>showPaymentDemo(property,unit,pkg);dialogBody.append(next);
+  const back=element('button','submit','Back');back.onclick=()=>showBooking(property,unit);dialogBody.append(back);
+}
+function showPaymentDemo(property,unit,pkg){
+  if(!regalMaintenanceVerified||regalMaintenanceActive)return;
+  dialogBody.replaceChildren();showDialog('Payment Preview');
+  dialogBody.append(element('p','booking-subtitle',property.name+' · '+unit.name));
+  dialogBody.append(element('p','','DEMO ONLY — no payment, no booking, no personal details collected.'));
+  if(pkg)dialogBody.append(element('p','',pkg.packageName+' · Regular rate '+money(pkg.regularRate)+' (illustrative)'));
+  for(const method of ['GCash','Maya','Bank Transfer']){
+    const b=element('button','submit',method);b.type='button';b.onclick=()=>{
+      dialogBody.replaceChildren();showDialog(method+' · Demo');
+      dialogBody.append(element('p','booking-subtitle','SIMULATION — DO NOT PAY'));
+      const placeholder=element('div','booking-summary','QR placeholder — no scannable payment code');placeholder.style.cssText='padding:40px 15px;text-align:center';dialogBody.append(placeholder);
+      const paid=element('button','submit','Simulate payment submitted');paid.onclick=()=>{
+        dialogBody.replaceChildren();showDialog('Pending Verification · Demo');
+        dialogBody.append(element('p','','Simulation complete. No payment or reservation was created. Owner verification and live status synchronization are not enabled.'));
+        const done=element('button','submit','Close');done.onclick=closeDialog;dialogBody.append(done);
+      };dialogBody.append(paid);
+      const back=element('button','submit','Back');back.onclick=()=>showPaymentDemo(property,unit,pkg);dialogBody.append(back);
+    };dialogBody.append(b);
+  }
+  const back=element('button','submit','Back to stays');back.onclick=()=>showBooking(property,unit);dialogBody.append(back);
 }
 
 const icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 18 6-6 4 4 3-3 5 5"/></svg>';
@@ -623,7 +666,7 @@ function makePropertyCard(property) {
     const canBook=hasPublishedUnits && !!(unit.unitId||unit.id) &&
       !!(property.propertyId||property.id) &&
       ['available','vacant','open','reserved','occupied'].includes(normalizedStatus) &&
-      (Number(unit.hourlyRate)>0 || Number(unit.monthlyRate)>0);
+      (Number(unit.hourlyRate)>0 || Number(unit.monthlyRate)>0 || (Array.isArray(unit.packages)&&unit.packages.length>0));
     book.disabled=!canBook;
     book.title=canBook?'Request a booking':'Booking requires a published unit and valid rate';
     book.onclick=canBook?()=>showBooking(property,displayUnit):null;
