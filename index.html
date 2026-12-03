@@ -133,6 +133,8 @@ html.regal-site-ready:not(.regal-maintenance-active) #regal-maintenance-gate{dis
 .gallery .gallery-frame { background:#101c32; }
 .gallery img[hidden] { display:none; }
 @media(prefers-reduced-motion:reduce){.gallery .gallery-frame{transition:none}}
+
+.checkout-step{font-size:10px!important;letter-spacing:1.6px;font-weight:700;color:#8b713c!important;margin:0 0 16px!important}.stay-option{display:flex;align-items:center;text-align:left;gap:12px;width:100%;background:white;border:1px solid #dedbd2;border-radius:12px;padding:16px;margin:0 0 10px;color:#14243d;cursor:pointer;font:inherit;min-height:64px}.stay-option:hover{border-color:#c6a45b;background:#fffdf7}.stay-option div{flex:1;min-width:0}.stay-option small{display:block;color:#667487;font-size:11px;margin-top:5px}.stay-option .promo-copy{color:#806221}.stay-price{white-space:nowrap;font-size:14px}.stay-arrow{margin-left:auto;color:#9b7b3c;font-size:24px}.checkout-primary,.checkout-secondary{display:block;width:100%;padding:14px;border-radius:10px;font:700 13px 'DM Sans',Arial,sans-serif;margin-top:10px;cursor:pointer}.checkout-primary{background:#c6a45b;border:1px solid #c6a45b;color:#14243d}.checkout-secondary{background:white;border:1px solid #d6dce2;color:#14243d}.checkout-amount{font-size:28px;font-weight:700;margin:8px 0}.checkout-demo{font-size:12px!important;color:#806221!important}.checkout-qr{border:1px dashed #a8a49b;border-radius:12px;padding:48px 16px;text-align:center;background:white;margin:16px 0}
 </style>
 </head>
 <body>
@@ -273,200 +275,39 @@ function showDetails(property,unit){
 // Public booking endpoint is handled by the deployed Apps Script backend.
 // Server must validate all fields and save requests as Pending.
 const BOOKING_REQUEST_URL = PUBLIC_API_URL;
-function showBooking(property,unit,bookingType){
-  if(!regalMaintenanceVerified || regalMaintenanceActive) return;
-  if(!bookingType){
-    dialogBody.replaceChildren();
-    backdrop.querySelector('.dialog').classList.add('booking-dialog');
-    showDialog('Choose Your Stay');
-    dialogBody.append(element('p','booking-subtitle',property.name+' · '+unit.name));
-    for(const [type,label,rate] of [['Hourly','Short-Term Stay',unit.hourlyRate],['Monthly','Long-Term Stay',unit.monthlyRate]]){
-      const btn=element('button','booking-confirm',label+' · '+money(rate)+(type==='Hourly'?' / hour':' / month'));
-      btn.type='button';btn.disabled=!(Number(rate)>0);btn.style.cssText='display:block;width:100%;margin:12px 0';
-      btn.onclick=()=>showBooking(property,unit,type);dialogBody.append(btn);
-    }
-    for(const pkg of (unit.packages||[])){
-      const btn=element('button','booking-confirm',pkg.packageName+' · '+money(pkg.regularRate));
-      btn.type='button';btn.style.cssText='display:block;width:100%;margin:12px 0;padding:12px;border-radius:9px';
-      btn.onclick=()=>showPackagePreview(property,unit,pkg);dialogBody.append(btn);
-      if(pkg.promoRate>0) dialogBody.append(element('p','booking-note','Promo '+money(pkg.promoRate)+' · '+pkg.promoStart+' to '+pkg.promoEnd));
-    }
-    const demo=element('button','booking-cancel','Preview payment flow (demo)');demo.type='button';demo.style.cssText='width:100%;padding:12px;border-radius:9px';demo.onclick=()=>showPaymentDemo(property,unit);dialogBody.append(demo);
-    return;
-  }
-  const monthly=bookingType==='Monthly';
-  if(!regalMaintenanceVerified || regalMaintenanceActive) return;
-  dialogBody.replaceChildren();
-  backdrop.querySelector('.dialog').classList.add('booking-dialog');
-  showDialog(monthly?'Long-Term Stay':'Short-Term Stay');
-  dialogBody.append(element('p','booking-subtitle',property.name+(unit.name!==property.name?' · '+unit.name:'')));
-  const form=element('form');
-  function field(label,type,required=true){
-    const box=element('div','booking-field');
-    const text=element('label','',label);const input=document.createElement('input');
-    input.type=type;input.required=required;input.autocomplete=type==='text'?'name':'off';
-    text.append(input);box.append(text);return {box,input};
-  }
-  const name=field('Full Name','text');name.input.maxLength=100;
-  const email=field('Email Address','email');email.input.autocomplete='email';
-  const date=field('Check-in Date','date');
-  const localToday=()=>new Date(Date.now()+8*3600000).toISOString().slice(0,10);
-  date.input.min=localToday();
-  const time=field('Check-in Time','time');time.input.value='13:00';
-  const durationBox=element('div','booking-field');
-  const durationLabel=element('label','','Duration');
-  const duration=document.createElement('select');
-  (monthly?Array.from({length:12},(_,i)=>i+1):[1,2,3,4,5,6,8,12,24]).forEach(h=>{const opt=element('option','',h+' '+(monthly?(h===1?'Month':'Months'):(h===1?'Hour':'Hours')));opt.value=String(h);duration.append(opt)});
-  duration.value=monthly?'1':'3';durationLabel.append(duration);durationBox.append(durationLabel);
-  const notes=field('Additional Notes (optional)','text',false);notes.input.maxLength=300;
-  form.append(name.box,email.box,date.box);
-  const times=element('div','booking-grid');times.append(time.box,durationBox);form.append(times,notes.box);
-  const summary=element('div','booking-summary');
-  summary.append(element('h3','','Booking Summary'));
-  function summaryRow(label,value,extra=''){
-    const row=element('div','booking-summary-row '+extra);row.append(element('span','',label),element('span','',value));summary.append(row);return row.lastChild;
-  }
-  summaryRow('Property',property.name);
-  const dateValue=summaryRow('Check-in','Select a date');
-  const durationValue=summaryRow('Duration','');
-  const checkoutValue=summaryRow('Check-out','—');
-  summaryRow('Approval','Required');
-  const totalValue=summaryRow('Estimated total','—','total');
-  const rateNumber=Number(monthly?unit.monthlyRate:unit.hourlyRate);
-  const rateKnown=Number.isFinite(rateNumber)&&rateNumber>0;
-  function checkout(){
-    const d=new Date(date.input.value+'T'+time.input.value+':00Z');
-    if(!Number.isFinite(d.getTime()))return null;
-    const day=d.getUTCDate();
-    if(monthly){d.setUTCMonth(d.getUTCMonth()+Number(duration.value));if(d.getUTCDate()!==day)return null;}
-    else d.setUTCHours(d.getUTCHours()+Number(duration.value));
-    return d;
-  }
-  function refresh(){
-    dateValue.textContent=date.input.value?date.input.value+' · '+time.input.value:'Select a date';
-    durationValue.textContent=duration.value+(monthly?' month(s)':' hour(s)');
-    const end=checkout();checkoutValue.textContent=end?end.toISOString().slice(0,16).replace('T',' · '):'Select a valid period';
-    totalValue.textContent=rateKnown?'₱'+(rateNumber*Number(duration.value)).toLocaleString('en-PH')+' (estimate)':'Confirm rate with owner';
-  }
-  [date.input,time.input,duration].forEach(el=>el.addEventListener('change',refresh));refresh();
-  form.append(summary);
-  const actions=element('div','booking-actions');
-  const cancel=element('button','booking-cancel','Cancel');cancel.type='button';cancel.onclick=closeDialog;
-  const confirm=element('button','booking-confirm','Confirm');confirm.type='submit';
-  actions.append(cancel,confirm);form.append(actions);
-  form.append(element('p','booking-note','All booking requests require owner approval.'));
-  const feedback=element('p','booking-feedback');feedback.setAttribute('role','status');
-  form.append(feedback);dialogBody.append(form);
-  form.onsubmit=async e=>{
-    e.preventDefault();
-    if(!(await checkRegalMaintenance())) {feedback.textContent="Bookings are temporarily unavailable.";return;}
-    const checkIn=new Date(`${date.input.value}T${time.input.value}:00+08:00`);
-    if(!checkout() || !rateKnown){feedback.textContent='Choose a valid booking period and rate.';return;}
-    if(!Number.isFinite(checkIn.getTime())||checkIn<=new Date()){
-      feedback.className='booking-feedback error';feedback.textContent='Choose a future check-in date and time.';return;
-    }
-    if(!BOOKING_REQUEST_URL){
-      feedback.className='booking-feedback error';
-      feedback.textContent='Online booking requests are not enabled yet. The owner approval backend must be connected first. No request has been sent.';
-      return;
-    }
-    // The endpoint must enforce owner authorization, conflict checks, rate validation and anti-spam.
-    const payload={action:'createPublicBookingRequest',propertyId:property.id||property.propertyId||'',unitId:unit.id||unit.unitId||'',propertyName:property.name,unitName:unit.name,guestName:name.input.value.trim(),guestEmail:email.input.value.trim(),checkIn:date.input.value+'T'+time.input.value,bookingType,...(monthly?{durationMonths:Number(duration.value)}:{durationHours:Number(duration.value)}),notes:notes.input.value.trim()};
-    // Catch missing public identifiers before sending a request.
-    if (!payload.propertyId || !payload.unitId) {
-      feedback.className='booking-feedback error';
-      feedback.textContent='Booking unavailable: this property or unit is missing its published ID. Please contact the owner.';
-      console.warn('[Regal Booking] Missing published propertyId or unitId.');
-      return;
-    }
-    confirm.disabled=true;confirm.textContent='Submitting…';feedback.className='booking-feedback';feedback.textContent='Sending your request…';
-    let requestMayHaveReachedServer=false;
-    let serverRejected=false;
-    try{
-      // A network/redirect failure may occur after the backend has saved the booking.
-      requestMayHaveReachedServer=true;
-      const response=await fetch(BOOKING_REQUEST_URL,{
-        method:'POST',
-        headers:{'Content-Type':'text/plain;charset=utf-8'},
-        body:JSON.stringify(payload),
-        redirect:'follow'
-      });
-      console.info('[Regal Booking] HTTP status:',response.status,'Content-Type:',response.headers.get('content-type'));
-      if(!response.ok)throw new Error('HTTP '+response.status+' from booking endpoint');
-      const responseText=await response.text();
-      let result;
-      try{result=JSON.parse(responseText)}
-      catch(parseError){throw new Error('Non-JSON response from booking endpoint (possible redirect or access page)')}
-      if(result.success!==true){
-        serverRejected=true;
-        const serverCode=String(result.code||'REQUEST_REJECTED').slice(0,80);
-        const serverMessage=String(result.message||result.error||'Booking rejected by backend').slice(0,180);
-        console.error('[Regal Booking] Backend rejection:', {code:serverCode, message:serverMessage});
-        throw new Error('Server rejected request ['+serverCode+']: '+serverMessage);
-      }
-      if(!result.bookingId || !['pending','pending approval','waiting for approval'].includes(String(result.status||'').toLowerCase())){
-        throw new Error('Unexpected booking response: missing booking ID or Pending status');
-      }
-      dialogBody.replaceChildren();
-      dialogBody.append(element('p','booking-subtitle',property.name));
-      const waiting=element('div','booking-wait');
-      waiting.append(element('div','booking-clock','◷'),element('h3','','Waiting for Approval'),element('p','','Your booking request has been received. The property owner will review it. This is not a confirmed reservation.'));
-      waiting.append(element('div','booking-reference','Booking reference: '+String(result.bookingId)));
-      const done=element('div','booking-actions');const close=element('button','booking-confirm','Close');close.type='button';close.onclick=closeDialog;done.append(close);waiting.append(done);dialogBody.append(waiting);
-    }catch(err){
-      console.error('[Regal Booking] Submission diagnostic:',err);
-      feedback.className='booking-feedback error';
-      const detail=err instanceof Error ? err.message : String(err);
-      if(serverRejected){
-        feedback.textContent=detail+'. No booking was accepted by the server.';
-      }else{
-        feedback.textContent='Booking could not be verified ('+detail+'). Check the Bookings sheet before retrying: the request may have reached the server.';
-      }
-      // Avoid accidental duplicate submissions if a response was lost.
-      if(requestMayHaveReachedServer && !serverRejected){
-        confirm.disabled=true;
-        confirm.textContent='Check Bookings Sheet';
-      }
-    }finally{
-      if(!confirm.disabled || serverRejected){confirm.disabled=false;confirm.textContent='Confirm';}
-    }
-  };
+function checkoutPanel(title,property,unit,step){
+ dialogBody.replaceChildren();backdrop.querySelector('.dialog').classList.add('booking-dialog');showDialog(title);
+ dialogBody.append(element('p','booking-subtitle',property.name+' · '+unit.name),element('p','checkout-step',step));
 }
-
-
-function showPackagePreview(property,unit,pkg){
-  dialogBody.replaceChildren();showDialog('Package Preview');
-  dialogBody.append(element('p','booking-subtitle',property.name+' · '+unit.name));
-  dialogBody.append(element('h3','',pkg.packageName));
-  dialogBody.append(element('p','','Duration: '+pkg.duration+' '+pkg.durationType));
-  dialogBody.append(element('p','','Regular rate: '+money(pkg.regularRate)));
-  if(pkg.promoRate>0)dialogBody.append(element('p','','Promo: '+money(pkg.promoRate)+' · '+pkg.promoStart+' to '+pkg.promoEnd));
-  if(pkg.scheduleType==='Fixed')dialogBody.append(element('p','','Check-in '+pkg.checkInTime+' · Check-out '+pkg.checkOutTime));
-  dialogBody.append(element('p','','Included guests: '+pkg.includedGuests+' · Overtime: '+money(pkg.overtimeRate)));
-  dialogBody.append(element('p','','Preview only. Package checkout is not enabled here.'));
-  const next=element('button','submit','Preview payment');next.onclick=()=>showPaymentDemo(property,unit,pkg);dialogBody.append(next);
-  const back=element('button','submit','Back');back.onclick=()=>showBooking(property,unit);dialogBody.append(back);
+function checkoutButton(label,fn,primary=true){const b=element('button',primary?'checkout-primary':'checkout-secondary',label);b.type='button';b.onclick=fn;return b;}
+function promoPrice(p,date){return Number(p.promoRate)>0&&date>=p.promoStart&&date<=p.promoEnd?Number(p.promoRate):Number(p.regularRate);}
+function showBooking(property,unit,choice){
+ if(!regalMaintenanceVerified||regalMaintenanceActive)return;
+ if(!choice){
+  checkoutPanel('Choose Your Stay',property,unit,'01 / 03 · SELECT A RATE');
+  const options=[{type:'Hourly',name:'Short-Term Stay',rate:unit.hourlyRate,detail:'Per hour'},{type:'Monthly',name:'Long-Term Stay',rate:unit.monthlyRate,detail:'Per month'},...(unit.packages||[]).map(p=>({type:'Package',name:p.packageName,rate:p.regularRate,detail:p.duration+' '+p.durationType,pkg:p}))];
+  for(const o of options){if(!(Number(o.rate)>0))continue;const btn=element('button','stay-option');btn.type='button';const left=element('div');left.append(element('strong','',o.name),element('small','',o.detail));if(o.pkg&&Number(o.pkg.promoRate)>0)left.append(element('small','promo-copy','Promo '+money(o.pkg.promoRate)+' · '+o.pkg.promoStart+' to '+o.pkg.promoEnd));btn.append(left,element('strong','stay-price',money(o.rate)),element('span','stay-arrow','›'));btn.onclick=()=>showBooking(property,unit,o);dialogBody.append(btn);}
+  return;
+ }
+ checkoutPanel('Guest Details',property,unit,'02 / 03 · BOOKING DETAILS');
+ dialogBody.append(element('p','', 'Checkout preview only. Use sample details; nothing is sent or saved.'));
+ const form=element('form');const p=choice.pkg;
+ function field(label,type){const box=element('div','booking-field'),l=element('label','',label),i=document.createElement('input');i.type=type;i.required=true;l.append(i);box.append(l);form.append(box);return i;}
+ const name=field('Full Name','text'),email=field('Email Address','email'),date=field('Check-in Date','date'),time=field('Check-in Time','time');name.maxLength=100;email.maxLength=254;date.min=new Date(Date.now()+28800000).toISOString().slice(0,10);time.value=p&&p.scheduleType==='Fixed'?p.checkInTime:'13:00';time.readOnly=!!(p&&p.scheduleType==='Fixed');
+ const duration=document.createElement('select');if(!p){const box=element('div','booking-field'),l=element('label','','Duration');for(const n of choice.type==='Monthly'?Array.from({length:12},(_,i)=>i+1):[1,2,3,4,5,6,8,12,24]){const o=element('option','',n+(choice.type==='Monthly'?' month(s)':' hour(s)'));o.value=n;duration.append(o);}l.append(duration);box.append(l);form.append(box);}
+ const summary=element('div','booking-summary');form.append(summary);const feedback=element('p','booking-feedback error');
+ function total(){return p?promoPrice(p,date.value):Number(choice.rate)*Number(duration.value);}
+ function refresh(){summary.replaceChildren(element('h3','',choice.name),element('p','',p?choice.detail:duration.value+' '+(choice.type==='Monthly'?'month(s)':'hour(s)')),element('strong','',date.value?money(total())+' estimated total':'Select a check-in date'));}
+ date.onchange=refresh;duration.onchange=refresh;refresh();
+ const submit=element('button','checkout-primary','Confirm & Submit');submit.type='submit';form.append(submit,checkoutButton('Back to rates',()=>showBooking(property,unit),false),feedback);dialogBody.append(form);
+ form.onsubmit=e=>{e.preventDefault();if(!regalMaintenanceVerified||regalMaintenanceActive)return;const start=new Date(date.value+'T'+time.value+':00+08:00');if(!Number.isFinite(start.getTime())||start<=new Date()||!(total()>0)){feedback.textContent='Choose a valid future check-in and rate.';return;}showPaymentDemo(property,unit,{name:choice.name,total:total(),checkIn:date.value+' · '+time.value},()=>{dialogBody.replaceChildren();checkoutPanel('Guest Details',property,unit,'02 / 03 · BOOKING DETAILS');dialogBody.append(element('p','','Checkout preview only. Use sample details; nothing is sent or saved.'),form);});};
 }
-function showPaymentDemo(property,unit,pkg){
-  if(!regalMaintenanceVerified||regalMaintenanceActive)return;
-  dialogBody.replaceChildren();showDialog('Payment Preview');
-  dialogBody.append(element('p','booking-subtitle',property.name+' · '+unit.name));
-  dialogBody.append(element('p','','DEMO ONLY — no payment, no booking, no personal details collected.'));
-  if(pkg)dialogBody.append(element('p','',pkg.packageName+' · Regular rate '+money(pkg.regularRate)+' (illustrative)'));
-  for(const method of ['GCash','Maya','Bank Transfer']){
-    const b=element('button','submit',method);b.type='button';b.onclick=()=>{
-      dialogBody.replaceChildren();showDialog(method+' · Demo');
-      dialogBody.append(element('p','booking-subtitle','SIMULATION — DO NOT PAY'));
-      const placeholder=element('div','booking-summary','QR placeholder — no scannable payment code');placeholder.style.cssText='padding:40px 15px;text-align:center';dialogBody.append(placeholder);
-      const paid=element('button','submit','Simulate payment submitted');paid.onclick=()=>{
-        dialogBody.replaceChildren();showDialog('Pending Verification · Demo');
-        dialogBody.append(element('p','','Simulation complete. No payment or reservation was created. Owner verification and live status synchronization are not enabled.'));
-        const done=element('button','submit','Close');done.onclick=closeDialog;dialogBody.append(done);
-      };dialogBody.append(paid);
-      const back=element('button','submit','Back');back.onclick=()=>showPaymentDemo(property,unit,pkg);dialogBody.append(back);
-    };dialogBody.append(b);
-  }
-  const back=element('button','submit','Back to stays');back.onclick=()=>showBooking(property,unit);dialogBody.append(back);
+function showPaymentDemo(property,unit,details,back){
+ if(!regalMaintenanceVerified||regalMaintenanceActive)return;
+ checkoutPanel('Payment Method',property,unit,'03 / 03 · PAYMENT');
+ const summary=element('div','booking-summary');summary.append(element('h3','',details.name),element('p','',details.checkIn),element('small','','Estimated total'),element('div','checkout-amount',money(details.total)));dialogBody.append(summary,element('p','checkout-demo','Demo only · No actual payment or reservation.'));
+ for(const method of ['GCash','Maya','Bank Transfer']){const btn=element('button','stay-option');btn.type='button';btn.append(element('strong','',method),element('span','stay-arrow','›'));btn.onclick=()=>{checkoutPanel('Payment QR',property,unit,'03 / 03 · '+method);dialogBody.append(element('div','checkout-amount',money(details.total)),element('div','checkout-qr','QR unavailable · Demo only'),element('p','checkout-demo','Do not send money. No payment account is connected.'),checkoutButton('Simulate I Have Paid',()=>{checkoutPanel('Pending Verification',property,unit,'DEMO COMPLETE');dialogBody.append(element('p','','Simulation only. No payment or booking was recorded.'),checkoutButton('Close',closeDialog));}),checkoutButton('Change payment method',()=>showPaymentDemo(property,unit,details,back),false));};dialogBody.append(btn);}
+ dialogBody.append(checkoutButton('Back to guest details',back,false));
 }
 
 const icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 18 6-6 4 4 3-3 5 5"/></svg>';
