@@ -317,7 +317,11 @@ function showBooking(property,unit,choice){
    const response=await fetch(BOOKING_REQUEST_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload),redirect:'follow',signal:controller.signal});
    if(!response.ok)throw new Error('Unable to contact the booking system.');
    const q=await response.json();
-   if(q.success!==true)throw new Error(typeof q.message==='string'?q.message:'Unable to validate the booking.');
+   if(q.success!==true){
+     const code=typeof q.code==='string'&&/^[A-Z0-9_]{1,64}$/.test(q.code)?q.code:'UNKNOWN_ERROR';
+     const message=typeof q.message==='string'&&q.message.trim()?q.message:'Checkout validation failed.';
+     throw new Error(code+': '+message);
+   }
    if(q.propertyId!==propertyId||q.unitId!==unitId||q.bookingType!==choice.type||(p&&q.packageId!==payload.packageId)||q.checkIn!==checkIn||typeof q.totalAmount!=='number'||!Number.isFinite(q.totalAmount)||q.totalAmount<=0||q.reservationCreated!==false||q.paymentAcceptanceEnabled!==false)throw new Error('Unexpected checkout response. Refresh the page.');
    if(!form.isConnected||!regalMaintenanceVerified||regalMaintenanceActive)return;
    showPaymentDemo(property,unit,{name:q.packageName||choice.name,total:q.totalAmount,checkIn:q.checkIn.replace('T',' ')+' — '+q.checkOut.replace('T',' '),rateLabel:q.rateType+' rate', request:{...payload,action:'submitQuotedBookingRequest',guestName:name.value.trim(),guestEmail:email.value.trim(),expectedQuote:{totalAmount:q.totalAmount,checkIn:q.checkIn,checkOut:q.checkOut,rateType:q.rateType}}},()=>{
