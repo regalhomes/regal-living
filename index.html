@@ -214,7 +214,8 @@ regalMaintenanceRetry.addEventListener('click',async()=>{
 const backdrop=document.getElementById('dialogBackdrop');
 const dialogTitle=document.getElementById('dialogTitle');
 const dialogBody=document.getElementById('dialogBody');
-const closeDialog=()=>{backdrop.classList.remove('open');dialogBody.replaceChildren();backdrop.querySelector('.dialog').classList.remove('booking-dialog');};
+let bookingSubmissionInFlight=false;
+const closeDialog=()=>{if(bookingSubmissionInFlight)return;backdrop.classList.remove('open');dialogBody.replaceChildren();backdrop.querySelector('.dialog').classList.remove('booking-dialog');};
 document.getElementById('dialogClose').onclick=closeDialog;
 backdrop.addEventListener('click',e=>{if(e.target===backdrop)closeDialog()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDialog()});
@@ -292,7 +293,7 @@ function showBooking(property,unit,choice){
   return;
  }
  checkoutPanel('Guest Details',property,unit,'02 / 03 · BOOKING DETAILS');
- dialogBody.append(element('p','', 'Check the current rate and schedule. No reservation or payment will be submitted yet. Use fictional guest details.'));
+ dialogBody.append(element('p','', 'Check the current rate and schedule before submitting a booking request. No online payment will be collected.'));
  const form=element('form');const p=choice.pkg;
  function field(label,type){const box=element('div','booking-field'),l=element('label','',label),i=document.createElement('input');i.type=type;i.required=true;l.append(i);box.append(l);form.append(box);return i;}
  const name=field('Full Name','text'),email=field('Email Address','email'),date=field('Check-in Date','date'),time=field('Check-in Time','time');name.maxLength=100;email.maxLength=254;date.min=new Date(Date.now()+28800000).toISOString().slice(0,10);time.value=p&&p.scheduleType==='Fixed'?p.checkInTime:'13:00';time.readOnly=!!(p&&p.scheduleType==='Fixed');
@@ -304,6 +305,7 @@ function showBooking(property,unit,choice){
  const submit=element('button','checkout-primary','Check availability and price');submit.type='submit';form.append(submit,checkoutButton('Back to rates',()=>showBooking(property,unit),false),feedback);dialogBody.append(form);
  form.onsubmit=async e=>{
   e.preventDefault();if(submit.disabled||!regalMaintenanceVerified||regalMaintenanceActive)return;
+  if(name.value.trim().length<2){feedback.textContent='Enter your full name.';return;}
   const checkIn=date.value+'T'+time.value;const start=new Date(checkIn+':00+08:00');
   if(!Number.isFinite(start.getTime())||start<=new Date()||!(total()>0)){feedback.textContent='Choose a valid future check-in and rate.';return;}
   const propertyId=String(property.propertyId||property.id||'');const unitId=String(unit.unitId||unit.id||'');
@@ -318,8 +320,8 @@ function showBooking(property,unit,choice){
    if(q.success!==true)throw new Error(typeof q.message==='string'?q.message:'Unable to validate the booking.');
    if(q.propertyId!==propertyId||q.unitId!==unitId||q.bookingType!==choice.type||(p&&q.packageId!==payload.packageId)||q.checkIn!==checkIn||typeof q.totalAmount!=='number'||!Number.isFinite(q.totalAmount)||q.totalAmount<=0||q.reservationCreated!==false||q.paymentAcceptanceEnabled!==false)throw new Error('Unexpected checkout response. Refresh the page.');
    if(!form.isConnected||!regalMaintenanceVerified||regalMaintenanceActive)return;
-   showPaymentDemo(property,unit,{name:q.packageName||choice.name,total:q.totalAmount,checkIn:q.checkIn.replace('T',' ')+' — '+q.checkOut.replace('T',' '),rateLabel:q.rateType+' rate'},()=>{
-    checkoutPanel('Guest Details',property,unit,'02 / 03 · BOOKING DETAILS');dialogBody.append(element('p','','Check the current rate and schedule. No reservation or payment will be submitted yet. Use fictional guest details.'),form);
+   showPaymentDemo(property,unit,{name:q.packageName||choice.name,total:q.totalAmount,checkIn:q.checkIn.replace('T',' ')+' — '+q.checkOut.replace('T',' '),rateLabel:q.rateType+' rate', request:{...payload,action:'submitQuotedBookingRequest',guestName:name.value.trim(),guestEmail:email.value.trim(),expectedQuote:{totalAmount:q.totalAmount,checkIn:q.checkIn,checkOut:q.checkOut,rateType:q.rateType}}},()=>{
+    checkoutPanel('Guest Details',property,unit,'02 / 03 · BOOKING DETAILS');dialogBody.append(element('p','','Check the current rate and schedule before submitting a booking request. No online payment will be collected.'),form);
    });
   }catch(err){if(form.isConnected)feedback.textContent=err.name==='AbortError'?'The server took too long. Please retry.':(err.message||'Unable to validate the booking.');}
   finally{clearTimeout(timeout);submit.disabled=false;submit.textContent='Check availability and price';}
@@ -333,14 +335,41 @@ function showPaymentDemo(property,unit,details,back){
  summary.append(element('h3','',details.name),element('p','',details.checkIn+' · '+details.rateLabel),element('small','','Current server-validated amount'),element('div','checkout-amount',money(details.total)));
  dialogBody.append(summary);
  const notice=element('div','booking-summary');notice.setAttribute('role','status');
- notice.append(element('h3','','Online payments unavailable'),element('p','','Your rate and schedule were checked. No reservation has been created or held. Payment accounts require verification before checkout can accept payment. Do not send money.'));
+ notice.append(element('h3','','Online payments unavailable'),element('p','','Your rate and schedule were checked. You can send a booking request for owner approval without paying online. Do not send money through this page.'));
  dialogBody.append(notice);
  for(const method of ['GCash','Maya','Bank Transfer']){
   const btn=element('button','stay-option');btn.type='button';btn.disabled=true;
   const mark=element('span','payment-method-mark',method==='GCash'?'G':method==='Maya'?'M':'B');mark.dataset.method=method;mark.setAttribute('aria-hidden','true');
   const left=element('div');left.append(element('strong','',method),element('small','','Not available for online payment'));btn.append(mark,left);dialogBody.append(btn);
  }
- dialogBody.append(checkoutButton('Back to guest details',back,false),checkoutButton('Close',closeDialog,false));
+ const feedback=element('p','booking-feedback');feedback.setAttribute('role','status');
+ const backButton=checkoutButton('Back to guest details',back,false);
+ const closeButton=checkoutButton('Close',closeDialog,false);
+ const submit=checkoutButton('Submit booking request — no payment',async()=>{
+  if(bookingSubmissionInFlight||submit.disabled||!regalMaintenanceVerified||regalMaintenanceActive)return;
+  bookingSubmissionInFlight=true;submit.disabled=true;backButton.disabled=true;closeButton.disabled=true;
+  submit.textContent='Submitting request…';feedback.textContent='';
+  const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),45000);
+  let retryAllowed=false, completed=false;
+  try {
+   const response=await fetch(BOOKING_REQUEST_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(details.request),redirect:'follow',signal:controller.signal});
+   if(!response.ok)throw new Error('Unknown submission result');
+   const r=await response.json();
+   if(r.success!==true){
+    const messages={QUOTE_CHANGED:'Price or schedule changed. Return to guest details and check again.',PACKAGE_UNAVAILABLE:'Package unavailable. Return to guest details.',BOOKING_CONFLICT:'Schedule unavailable. Choose another date.',SYSTEM_MAINTENANCE:'System is under maintenance.',DUPLICATE_REQUEST:'A matching request may already exist. Contact the owner before retrying.'};
+    if(Object.prototype.hasOwnProperty.call(messages,r.code)){
+      feedback.textContent=messages[r.code];retryAllowed=r.code!=='DUPLICATE_REQUEST';return;
+    }
+    throw new Error('Unknown submission result');
+   }
+   if(typeof r.bookingId!=='string'||!/^BOOK[0-9]+$/.test(r.bookingId)||r.status!=='Pending'||r.totalAmount!==details.total||r.checkIn!==details.request.expectedQuote.checkIn||r.checkOut!==details.request.expectedQuote.checkOut||r.bookingType!==details.request.bookingType||(r.bookingType==='Package'&&r.packageId!==details.request.packageId))throw new Error('Unknown submission result');
+   completed=true;
+   checkoutPanel('Booking request received',property,unit,'REQUEST SUBMITTED');
+   const result=element('div','booking-summary');result.append(element('h3','',r.bookingId),element('p','','Pending owner approval • No payment collected'),element('strong','',money(r.totalAmount)));dialogBody.append(result,checkoutButton('Done',closeDialog));
+  }catch(e){feedback.textContent='Submission could not be verified. Contact the owner before trying again; a request may already exist.';}
+  finally{clearTimeout(timeout);bookingSubmissionInFlight=false;closeButton.disabled=false;if(!completed){backButton.disabled=!retryAllowed;submit.disabled=true;submit.textContent=retryAllowed?'Check availability again':'Contact owner before retrying';}}
+ });
+ dialogBody.append(submit,feedback,backButton,closeButton);
 }
 
 const icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 18 6-6 4 4 3-3 5 5"/></svg>';
