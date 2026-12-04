@@ -292,7 +292,7 @@ function showBooking(property,unit,choice){
   return;
  }
  checkoutPanel('Guest Details',property,unit,'02 / 03 · BOOKING DETAILS');
- dialogBody.append(element('p','', 'Checkout preview only. Use fictional guest details. No reservation or payment will be submitted.'));
+ dialogBody.append(element('p','', 'Check the current rate and schedule. No reservation or payment will be submitted yet. Use fictional guest details.'));
  const form=element('form');const p=choice.pkg;
  function field(label,type){const box=element('div','booking-field'),l=element('label','',label),i=document.createElement('input');i.type=type;i.required=true;l.append(i);box.append(l);form.append(box);return i;}
  const name=field('Full Name','text'),email=field('Email Address','email'),date=field('Check-in Date','date'),time=field('Check-in Time','time');name.maxLength=100;email.maxLength=254;date.min=new Date(Date.now()+28800000).toISOString().slice(0,10);time.value=p&&p.scheduleType==='Fixed'?p.checkInTime:'13:00';time.readOnly=!!(p&&p.scheduleType==='Fixed');
@@ -301,45 +301,46 @@ function showBooking(property,unit,choice){
  function total(){return p?promoPrice(p,date.value):Number(choice.rate)*Number(duration.value);}
  function refresh(){summary.replaceChildren(element('h3','',choice.name),element('p','',p?choice.detail:duration.value+' '+(choice.type==='Monthly'?'month(s)':'hour(s)')),element('strong','',date.value?money(total())+' estimated total':'Select a check-in date'));}
  date.onchange=refresh;duration.onchange=refresh;refresh();
- const submit=element('button','checkout-primary','Submit Booking (Preview)');submit.type='submit';form.append(submit,checkoutButton('Back to rates',()=>showBooking(property,unit),false),feedback);dialogBody.append(form);
- form.onsubmit=e=>{e.preventDefault();if(!regalMaintenanceVerified||regalMaintenanceActive)return;const start=new Date(date.value+'T'+time.value+':00+08:00');if(!Number.isFinite(start.getTime())||start<=new Date()||!(total()>0)){feedback.textContent='Choose a valid future check-in and rate.';return;}showPaymentDemo(property,unit,{name:choice.name,total:total(),checkIn:date.value+' · '+time.value,rateLabel:p?(Number(p.promoRate)>0&&date.value>=p.promoStart&&date.value<=p.promoEnd?'Promo rate':'Regular rate'):(choice.type==='Monthly'?'Monthly rate':'Hourly rate')},()=>{dialogBody.replaceChildren();checkoutPanel('Guest Details',property,unit,'02 / 03 · BOOKING DETAILS');dialogBody.append(element('p','','Checkout preview only. Use fictional guest details. No reservation or payment will be submitted.'),form);});};
+ const submit=element('button','checkout-primary','Check availability and price');submit.type='submit';form.append(submit,checkoutButton('Back to rates',()=>showBooking(property,unit),false),feedback);dialogBody.append(form);
+ form.onsubmit=async e=>{
+  e.preventDefault();if(submit.disabled||!regalMaintenanceVerified||regalMaintenanceActive)return;
+  const checkIn=date.value+'T'+time.value;const start=new Date(checkIn+':00+08:00');
+  if(!Number.isFinite(start.getTime())||start<=new Date()||!(total()>0)){feedback.textContent='Choose a valid future check-in and rate.';return;}
+  const propertyId=String(property.propertyId||property.id||'');const unitId=String(unit.unitId||unit.id||'');
+  const payload={action:'getPublicCheckoutQuote',propertyId,unitId,bookingType:choice.type,checkIn};
+  if(p)payload.packageId=String(p.packageId||'');else payload[choice.type==='Monthly'?'durationMonths':'durationHours']=Number(duration.value);
+  submit.disabled=true;submit.textContent='Checking current rate…';feedback.textContent='';
+  const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),25000);
+  try{
+   const response=await fetch(BOOKING_REQUEST_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload),redirect:'follow',signal:controller.signal});
+   if(!response.ok)throw new Error('Unable to contact the booking system.');
+   const q=await response.json();
+   if(q.success!==true)throw new Error(typeof q.message==='string'?q.message:'Unable to validate the booking.');
+   if(q.propertyId!==propertyId||q.unitId!==unitId||q.bookingType!==choice.type||(p&&q.packageId!==payload.packageId)||q.checkIn!==checkIn||typeof q.totalAmount!=='number'||!Number.isFinite(q.totalAmount)||q.totalAmount<=0||q.reservationCreated!==false||q.paymentAcceptanceEnabled!==false)throw new Error('Unexpected checkout response. Refresh the page.');
+   if(!form.isConnected||!regalMaintenanceVerified||regalMaintenanceActive)return;
+   showPaymentDemo(property,unit,{name:q.packageName||choice.name,total:q.totalAmount,checkIn:q.checkIn.replace('T',' ')+' — '+q.checkOut.replace('T',' '),rateLabel:q.rateType+' rate'},()=>{
+    checkoutPanel('Guest Details',property,unit,'02 / 03 · BOOKING DETAILS');dialogBody.append(element('p','','Check the current rate and schedule. No reservation or payment will be submitted yet. Use fictional guest details.'),form);
+   });
+  }catch(err){if(form.isConnected)feedback.textContent=err.name==='AbortError'?'The server took too long. Please retry.':(err.message||'Unable to validate the booking.');}
+  finally{clearTimeout(timeout);submit.disabled=false;submit.textContent='Check availability and price';}
+ };
 }
-// Checkout preview uses actual published listing rates, but never submits a booking or payment.
+// Server-validated quote, with no public payment acceptance until authorized activation.
 function showPaymentDemo(property,unit,details,back){
  if(!regalMaintenanceVerified||regalMaintenanceActive)return;
- checkoutPanel('Payment Method',property,unit,'03 / 03 · CHECKOUT PREVIEW');
+ checkoutPanel('Payment Method',property,unit,'03 / 03 · VERIFIED QUOTE');
  const summary=element('div','booking-summary');
- summary.append(element('h3','',details.name),element('p','',details.checkIn+' · '+details.rateLabel),element('small','','Estimated total'),element('div','checkout-amount',money(details.total)));
+ summary.append(element('h3','',details.name),element('p','',details.checkIn+' · '+details.rateLabel),element('small','','Current server-validated amount'),element('div','checkout-amount',money(details.total)));
  dialogBody.append(summary);
- const notice=element('div','booking-summary');
- notice.setAttribute('role','status');
- notice.append(element('h3','','Preview only — do not pay'),element('p','','Online payments are disabled. No reservation has been submitted. Select a method to preview the checkout experience.'));
+ const notice=element('div','booking-summary');notice.setAttribute('role','status');
+ notice.append(element('h3','','Online payments unavailable'),element('p','','Your rate and schedule were checked. No reservation has been created or held. Payment accounts require verification before checkout can accept payment. Do not send money.'));
  dialogBody.append(notice);
  for(const method of ['GCash','Maya','Bank Transfer']){
-  const btn=element('button','stay-option');btn.type='button';
+  const btn=element('button','stay-option');btn.type='button';btn.disabled=true;
   const mark=element('span','payment-method-mark',method==='GCash'?'G':method==='Maya'?'M':'B');mark.dataset.method=method;mark.setAttribute('aria-hidden','true');
-  const left=element('div');left.append(element('strong','',method),element('small','','Preview method · No real payment'));
-  btn.append(mark,left,element('span','stay-arrow','›'));btn.onclick=()=>showPaymentMethodPreview(property,unit,details,method,back);dialogBody.append(btn);
+  const left=element('div');left.append(element('strong','',method),element('small','','Not available for online payment'));btn.append(mark,left);dialogBody.append(btn);
  }
  dialogBody.append(checkoutButton('Back to guest details',back,false),checkoutButton('Close',closeDialog,false));
-}
-function showPaymentMethodPreview(property,unit,details,method,back){
- if(!regalMaintenanceVerified||regalMaintenanceActive)return;
- if(!['GCash','Maya','Bank Transfer'].includes(method))return;
- checkoutPanel(method,property,unit,'03 / 03 · PAYMENT PREVIEW');
- const summary=element('div','booking-summary');
- summary.append(element('h3','',details.name),element('p','',details.checkIn+' · '+details.rateLabel),element('small','','Estimated total'),element('div','checkout-amount',money(details.total)));
- const placeholder=element('div','checkout-qr');
- placeholder.append(element('strong','','REFERENCE PLACEHOLDER'),element('p','','No QR code or account details. Do not send money.'));
- dialogBody.append(summary,placeholder,element('p','checkout-demo','Simulation only. No real transaction or reservation will be recorded.'));
- const simulate=checkoutButton('Simulate payment submitted',()=>{
-  if(!regalMaintenanceVerified||regalMaintenanceActive)return;
-  checkoutPanel('Awaiting Verification — Preview',property,unit,'CHECKOUT PREVIEW COMPLETE');
-  const result=element('div','booking-summary');result.setAttribute('role','status');
-  result.append(element('h3','','Simulation complete'),element('p','',details.name+' · '+method),element('div','checkout-amount',money(details.total)),element('p','','No payment was made. No booking or payment record was created.'));
-  dialogBody.append(result,checkoutButton('Back to payment methods',()=>showPaymentDemo(property,unit,details,back),false),checkoutButton('Close',closeDialog));
- });
- dialogBody.append(simulate,checkoutButton('Change payment method',()=>showPaymentDemo(property,unit,details,back),false),checkoutButton('Close',closeDialog,false));
 }
 
 const icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 18 6-6 4 4 3-3 5 5"/></svg>';
