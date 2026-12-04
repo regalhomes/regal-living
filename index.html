@@ -1,11 +1,8 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Regal Living | Properties</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Regal Living | Offline Checkout Demo</title>
 <style>
 :root{--navy:#101c32;--gold:#c6a45b;--cream:#f7f6f2;--muted:#667487}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--cream);font-family:Arial,sans-serif;color:var(--navy)}header{background:linear-gradient(135deg,#101c32,#263d5b);color:white;padding:22px 20px 52px}nav{display:flex;justify-content:space-between;align-items:center;gap:12px}nav strong{letter-spacing:2px;font-size:18px}nav strong span,.eyebrow{color:var(--gold)}nav a{color:white;text-decoration:none;font-size:12px}.hero{padding:66px 4px 12px}.eyebrow{letter-spacing:3px;text-transform:uppercase;font-size:11px;font-weight:700}.hero h1{font-size:clamp(35px,9vw,58px);line-height:1.08;margin:16px 0}.hero p{line-height:1.7;color:#dce3ee;max-width:460px}main{max-width:540px;margin:auto;padding:24px 15px 55px}.intro{text-align:center;padding:20px 8px 28px}.intro h2{margin:10px 0}.intro p{color:var(--muted);line-height:1.6;font-size:14px}.property{background:white;border:1px solid #e6e9ed;border-radius:18px;overflow:hidden;margin-bottom:24px;box-shadow:0 9px 26px #101c3210}.property-head{padding:22px 19px 16px}.property-head h2{font-size:23px;margin:8px 0}.owner{font-size:13px;color:var(--muted);margin:0}.carousel{overflow:hidden;touch-action:pan-y;position:relative}.track{display:flex;transition:transform .48s cubic-bezier(.22,.8,.25,1);will-change:transform}.slide{min-width:100%;opacity:.45;transition:opacity .45s ease}.slide.active{opacity:1}.photo{height:255px;background:linear-gradient(135deg,#e7edf2,#cbd6e1);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;color:#63758a;position:relative}.photo svg{width:42px;height:42px;opacity:.65}.photo img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}.photo-label{position:absolute;bottom:12px;left:13px;background:#101c32c9;color:white;font-size:11px;padding:7px 10px;border-radius:20px}.details{padding:19px 20px 14px;min-height:178px}.details h3{font-size:20px;margin:0 0 9px}.details p{font-size:13px;line-height:1.65;color:var(--muted);margin:0 0 14px}.rates{display:flex;gap:16px;border-top:1px solid #edf0f2;padding-top:13px}.rates div{flex:1}.rates small{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}.rates b{font-size:13px}.unit-actions{display:flex;gap:9px;margin-top:16px}.unit-actions button{flex:1;border:1px solid var(--gold);border-radius:7px;padding:12px 8px;font-weight:700;cursor:pointer;font-size:12px;background:white;color:var(--navy)}.unit-actions button.primary{background:var(--gold)}.unit-actions button:focus-visible,.btn:focus-visible{outline:3px solid #567bb0;outline-offset:3px}.dialog-backdrop{position:fixed;inset:0;background:#071426bb;z-index:20;display:none;align-items:center;justify-content:center;padding:18px}.dialog-backdrop.open{display:flex}.dialog{width:min(100%,460px);max-height:90vh;overflow:auto;background:white;border-radius:16px;padding:25px;box-shadow:0 18px 70px #0004}.dialog h2{margin:0 0 14px}.dialog p{color:var(--muted);font-size:14px;line-height:1.65}.dialog .close{float:right;border:0;background:#edf0f4;border-radius:50%;width:32px;height:32px;cursor:pointer}.dialog label{display:block;font-size:13px;font-weight:700;margin-top:13px}.dialog input,.dialog textarea{display:block;width:100%;margin-top:6px;padding:11px;border:1px solid #cbd3dd;border-radius:7px;font:inherit}.dialog textarea{min-height:85px;resize:vertical}.dialog .submit{border:0;border-radius:7px;background:var(--gold);padding:12px 16px;font-weight:700;margin-top:16px;cursor:pointer;width:100%}.controls{display:flex;align-items:center;justify-content:space-between;padding:0 19px 19px}.dots{display:flex;gap:7px}.dot{width:8px;height:8px;border:0;border-radius:20px;background:#cbd3dd;padding:0;cursor:pointer;transition:width .25s}.dot.active{background:var(--gold);width:22px}.arrows{display:flex;align-items:center;gap:9px}.count{font-size:12px;color:var(--muted)}.arrow{border:1px solid #d8dfe6;background:white;border-radius:50%;width:35px;height:35px;font-size:20px;cursor:pointer;color:var(--navy)}.arrow:disabled{opacity:.3;cursor:default}.contact{text-align:center;background:var(--navy);color:white;padding:45px 20px}.contact p{font-size:14px;line-height:1.7;color:#d9e2ec}.btn{display:inline-block;background:var(--gold);color:var(--navy);padding:13px 22px;border-radius:6px;text-decoration:none;font-weight:bold;font-size:12px;margin-top:12px}footer{text-align:center;background:#0b1425;color:#adb9c8;padding:20px;font-size:12px}@media(min-width:720px){main{max-width:820px}.property{max-width:560px;margin:0 auto 28px}.hero{max-width:820px;margin:auto}.photo{height:300px}}@media(prefers-reduced-motion:reduce){.track,.slide,.dot{transition:none}}
 
@@ -136,80 +133,25 @@ html.regal-site-ready:not(.regal-maintenance-active) #regal-maintenance-gate{dis
 
 .checkout-step{font-size:10px!important;letter-spacing:1.6px;font-weight:700;color:#8b713c!important;margin:0 0 16px!important}.stay-option{display:flex;align-items:center;text-align:left;gap:12px;width:100%;background:white;border:1px solid #dedbd2;border-radius:12px;padding:16px;margin:0 0 10px;color:#14243d;cursor:pointer;font:inherit;min-height:64px}.stay-option:hover{border-color:#c6a45b;background:#fffdf7}.stay-option div{flex:1;min-width:0}.stay-option small{display:block;color:#667487;font-size:11px;margin-top:5px}.stay-option .promo-copy{color:#806221}.stay-price{white-space:nowrap;font-size:14px}.stay-arrow{margin-left:auto;color:#9b7b3c;font-size:24px}.checkout-primary,.checkout-secondary{display:block;width:100%;padding:14px;border-radius:10px;font:700 13px 'DM Sans',Arial,sans-serif;margin-top:10px;cursor:pointer}.checkout-primary{background:#c6a45b;border:1px solid #c6a45b;color:#14243d}.checkout-secondary{background:white;border:1px solid #d6dce2;color:#14243d}.checkout-amount{font-size:28px;font-weight:700;margin:8px 0}.checkout-demo{font-size:12px!important;color:#806221!important}.checkout-qr{border:1px dashed #a8a49b;border-radius:12px;padding:48px 16px;text-align:center;background:white;margin:16px 0}
 .stay-option:disabled{opacity:.65;cursor:not-allowed;background:#f4f4f2}.stay-option:disabled:hover{border-color:#dedbd2;background:#f4f4f2}
+
+.demo-banner{padding:12px 16px;background:#fff1cd;color:#593f12;font-weight:700;text-align:center;font-size:13px;position:relative;z-index:2}.demo-notice{background:#fff7e3;border:1px solid #e6cf91;padding:12px 14px;border-radius:10px;margin:12px 0;color:#624919!important;font-size:13px!important}.demo-method-mark{flex:0 0 44px!important;width:44px;height:44px;border-radius:10px;display:grid;place-items:center;color:white;font-weight:700;font-size:14px}.demo-method-mark.gcash{background:#0874d1}.demo-method-mark.maya{background:#157c4d}.demo-method-mark.bank{background:#243b56}.demo-status{padding:14px;background:#f2f5f9;border-radius:10px;color:#14243d;font-weight:700;overflow-wrap:anywhere}.demo-receipt{display:grid;gap:6px;margin:14px 0}.demo-receipt p{margin:0}.checkout-qr{padding:24px 16px}.checkout-qr strong{display:block;letter-spacing:1px;margin-bottom:8px}.demo-panel :focus-visible{outline:3px solid #567bb0;outline-offset:2px}
 </style>
 </head>
 <body>
+<div class="demo-banner" role="status">DEMO ONLY · No real booking or payment · Use sample information</div>
 <div id="regal-maintenance-gate" role="status" aria-live="polite"><div class="regal-maintenance-card"><div class="regal-maintenance-symbol">✦</div><h1 id="regal-maintenance-title">Checking System Status</h1><p id="regal-maintenance-message">Please wait while we check the Regal Living system.</p><button id="regal-maintenance-retry" type="button" hidden>Try Again</button></div></div>
 
 <header><nav><strong>REGAL <span>LIVING</span></strong><a href="#properties">PROPERTIES</a><a href="#contact">CONTACT</a></nav><div class="hero"><div class="eyebrow">Premium homes & stays</div><h1>Find your place<br>to stay.</h1><p>Explore our properties and discover each space through its photo gallery.</p></div></header>
-<main id="properties"><div class="intro"><div class="eyebrow">Our Collection</div><h2>Explore Our Properties</h2><p>Swipe photos to explore each space. Unit information is updated from our management system.</p></div><div id="list"></div></main>
+<main id="properties"><div class="intro"><div class="eyebrow">Our Collection</div><h2>Explore Our Properties</h2><p>Swipe photos to explore each space. This offline preview uses fictional listings and sample rates, not live availability.</p></div><div id="list"></div></main>
 <section class="contact" id="contact"><div class="eyebrow">Get in touch</div><h2>Interested in a unit?</h2><p>Contact Regal Living for current availability and confirmed rental rates.</p><button class="btn" type="button" disabled style="border:0;opacity:.65;cursor:not-allowed">HELP DESK · COMING SOON</button></section><footer>© 2026 Regal Living · A Place to Call Home</footer>
 <div class="dialog-backdrop" id="dialogBackdrop"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle"><button class="close" type="button" id="dialogClose" aria-label="Close">×</button><h2 id="dialogTitle"></h2><div id="dialogBody"></div></section></div>
 <script>
 // Unit galleries use only public Google Drive photo URLs from the API.
 // Property logos remain hosted in GitHub; no GitHub unit photo dependency.
-const LOCAL_PROPERTIES=[
-{
-  slug: 'regal-homestay',
-  name: 'The Regal Homestay',
-  owner: 'Henry M. Regal',
-  type: 'Airbnb Type',
-  logo: 'Logo.jpg',
-  units: 2
-},
-{slug:'regal-homes',name:'Regal Homes',owner:'Sonny Angelo Regal',type:'Studio Type',logo:'Regal Homes Logo.jpg',units:2},
-{slug:'regal-rooms',name:'The Regal Rooms',owner:'Francis Regal',type:'3-Storey Building',logo:'The Regal Rooms Logo.png',units:3},
-{slug:'chivas-residence',name:'Chivas Residence by The Regal Rooms',owner:'Francis Regal',type:'Studio Type',units:2},
-{slug:'juanlager-apartment',name:'JuanLager Apartment',owner:'JuanLager Apartment',type:'Studio Type',units:2}
-];
-// Paste your deployed Google Apps Script /exec URL below (not /dev).
-const PUBLIC_API_URL = 'https://script.google.com/macros/s/AKfycbygIMXSFD68RCnGOS_J8VnBWcgv_1SoqQI5-ONaHJaSnZNMj5-3Mg6w-kxpqVMUlHm4Cg/exec';
-
-let regalMaintenanceActive = true;
-let regalMaintenanceVerified = false;
-let regalMaintenanceChecking = false;
-const regalMaintenanceTitle = document.getElementById('regal-maintenance-title');
-const regalMaintenanceMessage = document.getElementById('regal-maintenance-message');
-const regalMaintenanceRetry = document.getElementById('regal-maintenance-retry');
-async function checkRegalMaintenance() {
-  if (regalMaintenanceChecking) return false;
-  regalMaintenanceChecking = true;
-  try {
-    const url = new URL(PUBLIC_API_URL);
-    url.searchParams.set('action', 'maintenanceStatus');
-    url.searchParams.set('_t', String(Date.now()));
-    const response = await fetch(url.toString(), {cache:'no-store',redirect:'follow',signal:AbortSignal.timeout(15000)});
-    if (!response.ok) throw new Error('HTTP '+response.status);
-    const data = await response.json();
-    if (data.success !== true || typeof data.maintenanceEnabled !== 'boolean') throw new Error('Invalid maintenance response');
-    regalMaintenanceVerified = true;
-    regalMaintenanceActive = data.maintenanceEnabled;
-    document.documentElement.classList.toggle('regal-maintenance-active', regalMaintenanceActive);
-    document.documentElement.classList.add('regal-site-ready');
-    regalMaintenanceTitle.textContent = 'System Under Maintenance';
-    regalMaintenanceMessage.textContent = data.message || 'Our developer is currently performing system maintenance. We apologize for the inconvenience. Please try again later.';
-    regalMaintenanceRetry.hidden = true;
-    if (regalMaintenanceActive) closeDialog();
-    return !regalMaintenanceActive;
-  } catch (error) {
-    console.error('Maintenance status check failed:',error);
-    regalMaintenanceVerified = false;
-    regalMaintenanceActive = true;
-    document.documentElement.classList.add('regal-maintenance-active','regal-site-ready');
-    regalMaintenanceTitle.textContent = 'System Maintenance Notice';
-    regalMaintenanceMessage.textContent = 'System access is temporarily unavailable while we check the maintenance status. Please try again shortly.';
-    regalMaintenanceRetry.hidden = false;
-    closeDialog();
-    return false;
-  } finally {regalMaintenanceChecking = false;}
-}
-regalMaintenanceRetry.addEventListener('click',async()=>{
-  regalMaintenanceRetry.hidden=true;
-  regalMaintenanceTitle.textContent='Checking Maintenance Status';
-  const available=await checkRegalMaintenance();
-  if(available) loadListings();
-});
-
+const LOCAL_PROPERTIES=[];
+let regalMaintenanceActive=false;
+let regalMaintenanceVerified=true;
+// Standalone preview: no network requests or production API access.
 const backdrop=document.getElementById('dialogBackdrop');
 const dialogTitle=document.getElementById('dialogTitle');
 const dialogBody=document.getElementById('dialogBody');
@@ -242,40 +184,11 @@ function showDetails(property,unit){
  const location=String(property.location||'').trim();
  dialogBody.append(element('h3','detail-section-title','Property Location'));
  dialogBody.append(element('p','detail-copy',location||'Location to be updated'));
- // Embed a search preview based on the saved address; this is not a verified pin.
- if(location && !/^(location to be updated|to be updated|n\/?a|none)$/i.test(location)) {
-   const query=encodeURIComponent(location);
-   const mapPanel=element('div','map-panel');
-   const frame=document.createElement('iframe');
-   frame.className='property-map';
-   frame.title='Map search for '+property.name;
-   frame.loading='lazy';
-   frame.referrerPolicy='no-referrer-when-downgrade';
-   frame.setAttribute('allowfullscreen','');
-   frame.src='https://maps.google.com/maps?q='+query+'&output=embed';
-   const toolbar=element('div','map-toolbar');
-   const expand=element('button','map-expand','Expand Map');
-   expand.type='button';expand.setAttribute('aria-expanded','false');
-   expand.onclick=()=>{
-     const expanded=mapPanel.classList.toggle('expanded');
-     expand.textContent=expanded?'Minimize Map':'Expand Map';
-     expand.setAttribute('aria-expanded',String(expanded));
-   };
-   toolbar.append(element('span','map-hint','Map preview'),expand);
-   mapPanel.append(frame,toolbar);
-   dialogBody.append(mapPanel);
-   const open=document.createElement('a');
-   open.className='map-open';
-   open.href='https://www.google.com/maps/search/?api=1&query='+query;
-   open.target='_blank';open.rel='noopener noreferrer';
-   open.textContent='Open in Google Maps ↗';
-   dialogBody.append(open);
-   dialogBody.append(element('p','map-disclaimer','Map is based on the saved address. Confirm the exact location with the property owner.'));
- }
+
 }
 // Public booking endpoint is handled by the deployed Apps Script backend.
 // Server must validate all fields and save requests as Pending.
-const BOOKING_REQUEST_URL = PUBLIC_API_URL;
+
 function checkoutPanel(title,property,unit,step){
  dialogBody.replaceChildren();backdrop.querySelector('.dialog').classList.add('booking-dialog');showDialog(title);
  dialogBody.append(element('p','booking-subtitle',property.name+' · '+unit.name),element('p','checkout-step',step));
@@ -291,34 +204,43 @@ function showBooking(property,unit,choice){
   return;
  }
  checkoutPanel('Guest Details',property,unit,'02 / 03 · BOOKING DETAILS');
- dialogBody.append(element('p','', 'Booking estimate only. No reservation will be submitted. Use sample details.'));
+ dialogBody.append(element('p','', 'DEMO ONLY. No reservation will be submitted. Use fictional guest details.'));
  const form=element('form');const p=choice.pkg;
  function field(label,type){const box=element('div','booking-field'),l=element('label','',label),i=document.createElement('input');i.type=type;i.required=true;l.append(i);box.append(l);form.append(box);return i;}
- const name=field('Full Name','text'),email=field('Email Address','email'),date=field('Check-in Date','date'),time=field('Check-in Time','time');name.maxLength=100;email.maxLength=254;date.min=new Date(Date.now()+28800000).toISOString().slice(0,10);time.value=p&&p.scheduleType==='Fixed'?p.checkInTime:'13:00';time.readOnly=!!(p&&p.scheduleType==='Fixed');
+ const name=field('Full Name','text'),email=field('Email Address','email'),date=field('Check-in Date','date'),time=field('Check-in Time','time');name.maxLength=100;email.maxLength=254;name.value='Sample Guest';email.value='guest@example.invalid';name.readOnly=true;email.readOnly=true;name.autocomplete='off';email.autocomplete='off';date.min=new Date(Date.now()+28800000).toISOString().slice(0,10);date.value=new Date(Date.now()+86400000+28800000).toISOString().slice(0,10);time.value=p&&p.scheduleType==='Fixed'?p.checkInTime:'13:00';time.readOnly=!!(p&&p.scheduleType==='Fixed');
  const duration=document.createElement('select');if(!p){const box=element('div','booking-field'),l=element('label','','Duration');for(const n of choice.type==='Monthly'?Array.from({length:12},(_,i)=>i+1):[1,2,3,4,5,6,8,12,24]){const o=element('option','',n+(choice.type==='Monthly'?' month(s)':' hour(s)'));o.value=n;duration.append(o);}l.append(duration);box.append(l);form.append(box);}
  const summary=element('div','booking-summary');form.append(summary);const feedback=element('p','booking-feedback error');
  function total(){return p?promoPrice(p,date.value):Number(choice.rate)*Number(duration.value);}
  function refresh(){summary.replaceChildren(element('h3','',choice.name),element('p','',p?choice.detail:duration.value+' '+(choice.type==='Monthly'?'month(s)':'hour(s)')),element('strong','',date.value?money(total())+' estimated total':'Select a check-in date'));}
  date.onchange=refresh;duration.onchange=refresh;refresh();
- const submit=element('button','checkout-primary','Continue to payment');submit.type='submit';form.append(submit,checkoutButton('Back to rates',()=>showBooking(property,unit),false),feedback);dialogBody.append(form);
- form.onsubmit=e=>{e.preventDefault();if(!regalMaintenanceVerified||regalMaintenanceActive)return;const start=new Date(date.value+'T'+time.value+':00+08:00');if(!Number.isFinite(start.getTime())||start<=new Date()||!(total()>0)){feedback.textContent='Choose a valid future check-in and rate.';return;}showPaymentDemo(property,unit,{name:choice.name,total:total(),checkIn:date.value+' · '+time.value},()=>{dialogBody.replaceChildren();checkoutPanel('Guest Details',property,unit,'02 / 03 · BOOKING DETAILS');dialogBody.append(element('p','','Booking estimate only. No reservation will be submitted. Use sample details.'),form);});};
+ const submit=element('button','checkout-primary','Submit Booking (Demo)');submit.type='submit';form.append(submit,checkoutButton('Back to rates',()=>showBooking(property,unit),false),feedback);dialogBody.append(form);
+ form.onsubmit=e=>{e.preventDefault();if(!regalMaintenanceVerified||regalMaintenanceActive)return;const start=new Date(date.value+'T'+time.value+':00+08:00');if(!Number.isFinite(start.getTime())||start<=new Date()||!(total()>0)){feedback.textContent='Choose a valid future check-in and rate.';return;}showPaymentDemo(property,unit,{name:choice.name,total:total(),rateType:p&&Number(p.promoRate)>0&&date.value>=p.promoStart&&date.value<=p.promoEnd?'Promo':'Regular',checkIn:date.value+' · '+time.value},()=>{dialogBody.replaceChildren();checkoutPanel('Guest Details',property,unit,'02 / 03 · BOOKING DETAILS');dialogBody.append(element('p','','DEMO ONLY. No reservation will be submitted. Use fictional guest details.'),form);});};
 }
 function showPaymentDemo(property,unit,details,back){
  if(!regalMaintenanceVerified||regalMaintenanceActive)return;
- checkoutPanel('Payment Availability',property,unit,'03 / 03 · PAYMENT');
+ checkoutPanel('Payment Method',property,unit,'03 / 03 · DEMO CHECKOUT');
  const summary=element('div','booking-summary');
- summary.append(element('h3','',details.name),element('p','',details.checkIn),element('small','','Estimated total'),element('div','checkout-amount',money(details.total)));
- dialogBody.append(summary);
- const notice=element('div','booking-summary');
- notice.setAttribute('role','status');
- notice.append(element('h3','','Online payments are not yet available'),element('p','','Payment accounts are awaiting verification. Please do not send money. No reservation has been submitted.'));
- dialogBody.append(notice);
- for(const method of ['GCash','Maya','Bank Transfer']){
-  const btn=element('button','stay-option');btn.type='button';btn.disabled=true;
-  const left=element('div');left.append(element('strong','',method),element('small','','Not available yet'));
-  btn.append(left);dialogBody.append(btn);
+ summary.append(element('h3','',details.name),element('p','',details.rateType+' rate · '+details.checkIn),element('small','','Sample total'),element('div','checkout-amount',money(details.total)));
+ dialogBody.append(summary,element('p','demo-notice','SIMULATION ONLY — Do not send money. No real reservation is created.'));
+ for(const [method,mark,cls] of [['GCash','G','gcash'],['Maya','M','maya'],['Bank Transfer','B','bank']]){
+  const btn=element('button','stay-option');btn.type='button';
+  const left=element('div');left.append(element('strong','',method),element('small','','Simulated payment method'));
+  btn.append(element('div','demo-method-mark '+cls,mark),left,element('span','stay-arrow','›'));
+  btn.onclick=()=>showDemoMethod(property,unit,details,method,()=>showPaymentDemo(property,unit,details,back));dialogBody.append(btn);
  }
  dialogBody.append(checkoutButton('Back to guest details',back,false),checkoutButton('Close',closeDialog,false));
+}
+function showDemoMethod(property,unit,details,method,back){
+ checkoutPanel(method+' · Demo',property,unit,'SIMULATED PAYMENT');
+ const summary=element('div','booking-summary');summary.append(element('h3','',details.name),element('p','',details.rateType+' rate'),element('div','checkout-amount',money(details.total)));dialogBody.append(summary);
+ const placeholder=element('div','checkout-qr');placeholder.append(element('strong','','SAMPLE ONLY'),element('p','','No scannable QR code or payment account.'));dialogBody.append(placeholder,element('p','demo-notice','Do not transfer money or upload real transaction details.'));
+ dialogBody.append(checkoutButton('Simulate payment submitted',()=>showDemoReceipt(property,unit,details,method)),checkoutButton('Change payment method',back,false),checkoutButton('Cancel demo',closeDialog,false));
+}
+function showDemoReceipt(property,unit,details,method){
+ checkoutPanel('Awaiting Verification',property,unit,'DEMO COMPLETE');
+ const box=element('div','booking-summary demo-receipt');
+ box.append(element('h3','','Simulated payment submitted'),element('div','demo-status','Awaiting_Payment_Verification (demo)'),element('p','','Package: '+details.name),element('p','','Rate: '+details.rateType),element('p','','Method: '+method),element('p','','Sample amount: '+money(details.total)),element('p','','Check-in: '+details.checkIn));
+ dialogBody.append(box,element('p','demo-notice','No money was transferred. No booking, payment record or personal information was saved. This is an on-screen test result only.'),checkoutButton('Start another demo',()=>showBooking(property,unit)),checkoutButton('Close',closeDialog,false));
 }
 
 const icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 18 6-6 4 4 3-3 5 5"/></svg>';
@@ -565,51 +487,10 @@ function renderListings(apiProperties = []) {
   sorted.forEach(property => list.append(makePropertyCard(property)));
 }
 
-let listingsBusy=false, listingsSignature='';
-async function loadListings() {
-  if(listingsBusy || !regalMaintenanceVerified || regalMaintenanceActive) return;
-  listingsBusy=true;
-  if(!listingsSignature) list.replaceChildren(element('p', 'load-status', 'Loading published properties…'));
-  if (!PUBLIC_API_URL.startsWith('https://script.google.com/macros/s/')) {
-    list.replaceChildren(element('p', 'load-status', 'Property listings are temporarily unavailable.'));
-    listingsBusy=false;return;
-  }
-  try {
-    const url = new URL(PUBLIC_API_URL);
-    url.searchParams.set('action', 'publicListings');
-    url.searchParams.set('_', String(Date.now()));
-    const response = await fetch(url.toString(), {redirect: 'follow', cache: 'no-store'});
-    if (!response.ok) throw new Error('HTTP ' + response.status);
-    const data = await response.json();
-    if (data.maintenanceEnabled === true) {await checkRegalMaintenance();return;}
-    if (data.success !== true || !Array.isArray(data.properties)) throw new Error('Invalid API response');
-    if(!regalMaintenanceVerified || regalMaintenanceActive)return;
-    const signature=JSON.stringify([data.properties,data.unitPhotos]);
-    if(signature===listingsSignature)return;
-    publishedUnitPhotos = new Map();
-    if (Array.isArray(data.unitPhotos)) {
-      for (const photo of data.unitPhotos) {
-        const id = String(photo.Unit_ID || photo.unitId || '').trim();
-        if (!id) continue;
-        if (!publishedUnitPhotos.has(id)) publishedUnitPhotos.set(id, []);
-        publishedUnitPhotos.get(id).push(photo);
-      }
-    }
-    renderListings(data.properties);
-    listingsSignature=signature;
-  } catch (error) {
-    console.error('Regal Living public listings error:', error);
-    listingsSignature='';
-    list.replaceChildren(element('p', 'load-status', 'Unable to load properties. Please refresh the page.'));
-  } finally {listingsBusy=false;}
-}
-
-(async()=>{if(await checkRegalMaintenance()) await loadListings();})();
-setInterval(async()=>{
-  const wasBlocked = !regalMaintenanceVerified || regalMaintenanceActive;
-  const available = await checkRegalMaintenance();
-  if(available && wasBlocked) await loadListings();
-},20000);
-setInterval(()=>{if(!document.hidden)loadListings();},15000);
+// Fictional fixture data; no actual tenant, property ID or transaction data.
+const demoProperties=[{id:'DEMO-PROPERTY',name:'Regal Living — Demo Property',location:'Sample listing only',units:[{id:'DEMO-UNIT',name:'Demo Rental Unit',description:'Fictional unit for checkout testing.',status:'Available',hourlyRate:null,monthlyRate:null,photos:[],packages:[{packageId:'DEMO-PKG-A',packageName:'December Promo',duration:1,durationType:'Day',regularRate:250,promoRate:0,scheduleType:'Flexible'},{packageId:'DEMO-PKG-B',packageName:'Long Term Stay',duration:1,durationType:'Month',regularRate:6000,promoRate:0,scheduleType:'Flexible'}]}]}];
+document.documentElement.classList.remove('regal-maintenance-active');
+document.documentElement.classList.add('regal-site-ready');
+renderListings(demoProperties);
 </script>
 </body></html>
