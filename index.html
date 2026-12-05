@@ -325,7 +325,9 @@ function showBooking(property,unit,choice){
    }
    if(q.propertyId!==propertyId||q.unitId!==unitId||q.bookingType!==choice.type||(p&&q.packageId!==payload.packageId)||q.checkIn!==checkIn||typeof q.totalAmount!=='number'||!Number.isFinite(q.totalAmount)||q.totalAmount<=0||q.reservationCreated!==false||q.paymentAcceptanceEnabled!==false)throw new Error('Unexpected checkout response. Refresh the page.');
    if(!form.isConnected||!regalMaintenanceVerified||regalMaintenanceActive)return;
-   showPaymentDemo(property,unit,{name:q.packageName||choice.name,total:q.totalAmount,checkIn:q.checkIn.replace('T',' ')+' — '+q.checkOut.replace('T',' '),rateLabel:q.rateType+' rate', request:{...payload,action:'submitQuotedBookingRequest',guestName:name.value.trim(),guestEmail:email.value.trim(),expectedQuote:{totalAmount:q.totalAmount,checkIn:q.checkIn,checkOut:q.checkOut,rateType:q.rateType}}},()=>{
+   const ps=q.paymentScope;
+   if(!ps||['propertyId','unitId','bookingType','packageId','rateType','checkIn','checkOut','totalAmount','currency'].some(k=>ps[k]!==q[k])||!Array.isArray(q.paymentMethods)||q.paymentMethods.length!==3||['GCash','Maya','Bank Transfer'].some(type=>q.paymentMethods.filter(m=>m&&m.paymentType===type&&m.available===false&&m.qrAvailable===false&&m.status==='LIVE_PAYMENT_DISABLED').length!==1))throw new Error('Checkout payment configuration is out of date. Please contact the property owner.');
+   showPaymentDemo(property,unit,{paymentScope:ps,paymentMethods:q.paymentMethods,name:q.packageName||choice.name,total:q.totalAmount,checkIn:q.checkIn.replace('T',' ')+' — '+q.checkOut.replace('T',' '),rateLabel:q.rateType+' rate', request:{...payload,action:'submitQuotedBookingRequest',guestName:name.value.trim(),guestEmail:email.value.trim(),expectedQuote:{totalAmount:q.totalAmount,checkIn:q.checkIn,checkOut:q.checkOut,rateType:q.rateType}}},()=>{
     checkoutPanel('Guest Details',property,unit,'02 / 03 · BOOKING DETAILS');dialogBody.append(element('p','','Check the current rate and schedule before submitting a booking request. No online payment will be collected.'),form);
    });
   }catch(err){if(form.isConnected)feedback.textContent=err.name==='AbortError'?'The server took too long. Please retry.':(err.message||'Unable to validate the booking.');}
@@ -344,7 +346,8 @@ function showPaymentDemo(property,unit,details,back){
  dialogBody.append(notice);
  const methodButtons=[];
  const methodInfo=element('div','booking-summary');methodInfo.hidden=true;methodInfo.setAttribute('role','status');
- for(const method of ['GCash','Maya','Bank Transfer']){
+ for(const option of details.paymentMethods){
+  const method=option.paymentType;
   const btn=element('button','stay-option');btn.type='button';btn.setAttribute('aria-pressed','false');
   const mark=element('span','payment-method-mark',method==='GCash'?'G':method==='Maya'?'M':'B');mark.dataset.method=method;mark.setAttribute('aria-hidden','true');
   const left=element('div');left.append(element('strong','',method),element('small','','View payment availability'));btn.append(mark,left,element('span','stay-arrow','›'));
@@ -352,7 +355,9 @@ function showPaymentDemo(property,unit,details,back){
   btn.onclick=()=>{
    if(bookingSubmissionInFlight||!regalMaintenanceVerified||regalMaintenanceActive)return;
    methodButtons.forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
-   methodInfo.replaceChildren(element('h3','',method+' · Not available'),element('p','','Online payment is not enabled for this method. No QR code or payment details are available. You may submit a booking request without payment. This selection is for information only and is not saved.'));
+   const scope=details.paymentScope;
+   const stay=scope.bookingType==='Hourly'?'Short-Term Stay':scope.bookingType==='Monthly'?'Long-Term Stay':'Booking Package · '+scope.rateType;
+   methodInfo.replaceChildren(element('h3','',method+' · Payment unavailable'),element('p','',stay+' · '+money(scope.totalAmount)),element('p','','Payment QR is not published. You may submit a booking request without payment. Do not transfer funds through this page.'));
    methodInfo.hidden=false;
   };
   dialogBody.append(btn);
