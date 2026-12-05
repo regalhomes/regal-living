@@ -137,6 +137,7 @@ html.regal-site-ready:not(.regal-maintenance-active) #regal-maintenance-gate{dis
 .checkout-step{font-size:10px!important;letter-spacing:1.6px;font-weight:700;color:#8b713c!important;margin:0 0 16px!important}.stay-option{display:flex;align-items:center;text-align:left;gap:12px;width:100%;background:white;border:1px solid #dedbd2;border-radius:12px;padding:16px;margin:0 0 10px;color:#14243d;cursor:pointer;font:inherit;min-height:64px}.stay-option:hover{border-color:#c6a45b;background:#fffdf7}.stay-option div{flex:1;min-width:0}.stay-option small{display:block;color:#667487;font-size:11px;margin-top:5px}.stay-option .promo-copy{color:#806221}.stay-price{white-space:nowrap;font-size:14px}.stay-arrow{margin-left:auto;color:#9b7b3c;font-size:24px}.checkout-primary,.checkout-secondary{display:block;width:100%;padding:14px;border-radius:10px;font:700 13px 'DM Sans',Arial,sans-serif;margin-top:10px;cursor:pointer}.checkout-primary{background:#c6a45b;border:1px solid #c6a45b;color:#14243d}.checkout-secondary{background:white;border:1px solid #d6dce2;color:#14243d}.checkout-amount{font-size:28px;font-weight:700;margin:8px 0}.checkout-demo{font-size:12px!important;color:#806221!important}.checkout-qr{border:1px dashed #a8a49b;border-radius:12px;padding:48px 16px;text-align:center;background:white;margin:16px 0}
 .stay-option:disabled{opacity:.65;cursor:not-allowed;background:#f4f4f2}.stay-option:disabled:hover{border-color:#dedbd2;background:#f4f4f2}
 .payment-method-mark{width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;border-radius:10px;font-weight:700;color:white;background:#243b56}.payment-method-mark[data-method="GCash"]{background:#086bd1}.payment-method-mark[data-method="Maya"]{background:#157c4d}.checkout-qr p{margin:10px 0 0;color:#667487;font-size:12px}.checkout-qr strong{font-size:13px;letter-spacing:1px;color:#14243d}
+.stay-option[aria-pressed="true"]{border-color:#c6a45b;background:#fffdf7;box-shadow:0 0 0 1px #c6a45b}
 </style>
 </head>
 <body>
@@ -341,11 +342,22 @@ function showPaymentDemo(property,unit,details,back){
  const notice=element('div','booking-summary');notice.setAttribute('role','status');
  notice.append(element('h3','','Online payments unavailable'),element('p','','Your rate and schedule were checked. You can send a booking request for owner approval without paying online. Do not send money through this page.'));
  dialogBody.append(notice);
+ const methodButtons=[];
+ const methodInfo=element('div','booking-summary');methodInfo.hidden=true;methodInfo.setAttribute('role','status');
  for(const method of ['GCash','Maya','Bank Transfer']){
-  const btn=element('button','stay-option');btn.type='button';btn.disabled=true;
+  const btn=element('button','stay-option');btn.type='button';btn.setAttribute('aria-pressed','false');
   const mark=element('span','payment-method-mark',method==='GCash'?'G':method==='Maya'?'M':'B');mark.dataset.method=method;mark.setAttribute('aria-hidden','true');
-  const left=element('div');left.append(element('strong','',method),element('small','','Not available for online payment'));btn.append(mark,left);dialogBody.append(btn);
+  const left=element('div');left.append(element('strong','',method),element('small','','View payment availability'));btn.append(mark,left,element('span','stay-arrow','›'));
+  methodButtons.push(btn);
+  btn.onclick=()=>{
+   if(bookingSubmissionInFlight||!regalMaintenanceVerified||regalMaintenanceActive)return;
+   methodButtons.forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+   methodInfo.replaceChildren(element('h3','',method+' · Not available'),element('p','','Online payment is not enabled for this method. No QR code or payment details are available. You may submit a booking request without payment. This selection is for information only and is not saved.'));
+   methodInfo.hidden=false;
+  };
+  dialogBody.append(btn);
  }
+ dialogBody.append(methodInfo);
  const feedback=element('p','booking-feedback');feedback.setAttribute('role','status');
  const backButton=checkoutButton('Back to guest details',back,false);
  const closeButton=checkoutButton('Close',closeDialog,false);
