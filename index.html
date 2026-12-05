@@ -1,53 +1,8 @@
 <!doctype html>
 <html lang="en">
-<head> 
- <!-- Regal Living Group Circular Favicon -->
-<link rel="icon" type="image/x-icon" href="./favicon-round.ico">
-<link rel="icon" type="image/png" sizes="192x192" href="./favicon-round.png">
-<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<!-- REGAL LIVING GROUP SEO CONFIGURATION -->
-<title>Regal Living Group | Apartments, Rentals &amp; Accommodations</title>
-<meta name="description" content="Explore Regal Living Group properties, apartments, short-term stays and monthly rentals in Cabanatuan City, Nueva Ecija, Philippines. View rental units and request a booking online.">
-<meta name="robots" content="index, follow, max-image-preview:large">
-<link rel="canonical" href="https://regalhomes.github.io/regal-living/">
-<meta name="author" content="Regal Living Group">
-<meta name="theme-color" content="#101c32">
-<!-- Social media preview -->
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Regal Living Group">
-<meta property="og:title" content="Regal Living Group | Find Your Place to Stay">
-<meta property="og:description" content="Discover apartments, rental units and accommodations. Explore Regal Living Group properties and request your booking online.">
-<meta property="og:url" content="https://regalhomes.github.io/regal-living/">
-<meta property="og:image" content="https://regalhomes.github.io/regal-living/favicon-round.png">
-<meta property="og:locale" content="en_PH">
-<!-- Google structured data -->
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "Organization",
-      "@id": "https://regalhomes.github.io/regal-living/#organization",
-      "name": "Regal Living Group",
-      "url": "https://regalhomes.github.io/regal-living/",
-      "logo": "https://regalhomes.github.io/regal-living/favicon-round.png",
-      "description": "Property management and rental accommodation services in the Philippines."
-    },
-    {
-      "@type": "WebSite",
-      "@id": "https://regalhomes.github.io/regal-living/#website",
-      "name": "Regal Living Group",
-      "url": "https://regalhomes.github.io/regal-living/",
-      "inLanguage": "en-PH",
-      "publisher": {
-        "@id": "https://regalhomes.github.io/regal-living/#organization"
-      }
-    }
-  ]
-}
-</script>
-<!-- END REGAL LIVING GROUP SEO CONFIGURATION -->
+<title>Regal Living | Properties</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -392,7 +347,7 @@ function showPaymentDemo(property,unit,details,back){
  summary.append(element('h3','',details.name),element('p','',details.checkIn+' · '+details.rateLabel),element('small','','Current server-validated amount'),element('div','checkout-amount',money(details.total)));
  dialogBody.append(summary);
  const notice=element('div','booking-summary');notice.setAttribute('role','status');
- notice.append(element('h3','',details.paymentAcceptanceEnabled?'Payment QR availability':'Online payments unavailable'),element('p','',details.paymentAcceptanceEnabled?'Your quote is not a reservation or payment confirmation. Confirm the payment arrangement with the property owner.':'Your rate and schedule were checked. You can send a booking request for owner approval without paying online. Do not send money through this page.'));
+ notice.append(element('h3','',details.paymentAcceptanceEnabled?'Payment QR availability':'Online payments unavailable'),element('p','',details.paymentAcceptanceEnabled?'Your quote is not a reservation or payment confirmation. Submit a booking request and confirm payment arrangements with the property owner before transferring money.':'Your rate and schedule were checked. You can send a booking request for owner approval without paying online. Do not send money through this page.'));
  dialogBody.append(notice);
  const methodButtons=[];let methodRequest=0;let qrController=null;
  const methodInfo=element('div','booking-summary');methodInfo.hidden=true;methodInfo.setAttribute('role','status');
@@ -427,7 +382,7 @@ function showPaymentDemo(property,unit,details,back){
     if(!chosen||!chosen.qrAvailable||!image||!['image/png','image/jpeg'].includes(image.mimeType)||typeof image.base64Data!=='string'||!image.base64Data||image.base64Data.length>2796204||image.base64Data.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(image.base64Data)){showUnavailable();return;}
     const img=element('img','checkout-payment-image');img.alt=method+' merchant QR';img.style.cssText='display:block;width:min(100%,250px);height:auto;margin:12px auto;object-fit:contain;background:#fff;border-radius:8px';
     img.onerror=()=>{if(current())showUnavailable();};img.src='data:'+image.mimeType+';base64,'+image.base64Data;
-    methodInfo.replaceChildren(element('h3','',method+' · Merchant QR'),element('p','',stay+' · '+money(scope.totalAmount)),img,element('p','','Confirm arrangements with the property owner. A QR or booking request does not verify payment.'));
+    methodInfo.replaceChildren(element('h3','',method+' · Merchant QR'),element('p','',stay+' · '+money(scope.totalAmount)),img,element('p','','Do not transfer money until your booking is approved and the property owner confirms payment arrangements. A QR or booking request does not verify payment.'));
    }catch(err){if(current())showUnavailable();}finally{clearTimeout(timeout);if(qrController===controller)qrController=null;}
   };
   dialogBody.append(btn);
