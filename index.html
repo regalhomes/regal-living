@@ -323,17 +323,22 @@ function showBooking(property,unit,choice){
      const message=typeof q.message==='string'&&q.message.trim()?q.message:'Checkout validation failed.';
      throw new Error(code+': '+message);
    }
-   if(q.propertyId!==propertyId||q.unitId!==unitId||q.bookingType!==choice.type||(p&&q.packageId!==payload.packageId)||q.checkIn!==checkIn||typeof q.totalAmount!=='number'||!Number.isFinite(q.totalAmount)||q.totalAmount<=0||q.reservationCreated!==false||q.paymentAcceptanceEnabled!==false)throw new Error('Unexpected checkout response. Refresh the page.');
+   if(q.propertyId!==propertyId||q.unitId!==unitId||q.bookingType!==choice.type||(p&&q.packageId!==payload.packageId)||q.checkIn!==checkIn||typeof q.totalAmount!=='number'||!Number.isFinite(q.totalAmount)||q.totalAmount<=0||q.reservationCreated!==false||typeof q.paymentAcceptanceEnabled!=='boolean')throw new Error('Unexpected checkout response. Refresh the page.');
    if(!form.isConnected||!regalMaintenanceVerified||regalMaintenanceActive)return;
    const ps=q.paymentScope;
-   if(!ps||['propertyId','unitId','bookingType','packageId','rateType','checkIn','checkOut','totalAmount','currency'].some(k=>ps[k]!==q[k])||!Array.isArray(q.paymentMethods)||q.paymentMethods.length!==3||['GCash','Maya','Bank Transfer'].some(type=>q.paymentMethods.filter(m=>m&&m.paymentType===type&&m.available===false&&m.qrAvailable===false&&m.status==='LIVE_PAYMENT_DISABLED').length!==1))throw new Error('Checkout payment configuration is out of date. Please contact the property owner.');
-   showPaymentDemo(property,unit,{paymentScope:ps,paymentMethods:q.paymentMethods,name:q.packageName||choice.name,total:q.totalAmount,checkIn:q.checkIn.replace('T',' ')+' — '+q.checkOut.replace('T',' '),rateLabel:q.rateType+' rate', request:{...payload,action:'submitQuotedBookingRequest',guestName:name.value.trim(),guestEmail:email.value.trim(),expectedQuote:{totalAmount:q.totalAmount,checkIn:q.checkIn,checkOut:q.checkOut,rateType:q.rateType}}},()=>{
+   if(!ps||['propertyId','unitId','bookingType','packageId','rateType','checkIn','checkOut','totalAmount','currency'].some(k=>ps[k]!==q[k])||!validCheckoutMethods(q.paymentMethods,q.paymentAcceptanceEnabled))throw new Error('Checkout payment configuration is out of date. Please contact the property owner.');
+   showPaymentDemo(property,unit,{paymentScope:ps,paymentMethods:q.paymentMethods,paymentAcceptanceEnabled:q.paymentAcceptanceEnabled,name:q.packageName||choice.name,total:q.totalAmount,checkIn:q.checkIn.replace('T',' ')+' — '+q.checkOut.replace('T',' '),rateLabel:q.rateType+' rate', request:{...payload,action:'submitQuotedBookingRequest',guestName:name.value.trim(),guestEmail:email.value.trim(),expectedQuote:{totalAmount:q.totalAmount,checkIn:q.checkIn,checkOut:q.checkOut,rateType:q.rateType}}},()=>{
     checkoutPanel('Guest Details',property,unit,'02 / 03 · BOOKING DETAILS');dialogBody.append(element('p','','Check the current rate and schedule before submitting a booking request. No online payment will be collected.'),form);
    });
   }catch(err){if(form.isConnected)feedback.textContent=err.name==='AbortError'?'The server took too long. Please retry.':(err.message||'Unable to validate the booking.');}
   finally{clearTimeout(timeout);submit.disabled=false;submit.textContent='Check availability and price';}
  };
 }
+function validCheckoutMethods(methods,enabled){
+ const types=['GCash','Maya','Bank Transfer'];
+ return Array.isArray(methods)&&methods.length===3&&types.every(type=>methods.filter(m=>m&&m.paymentType===type&&typeof m.available==='boolean'&&typeof m.qrAvailable==='boolean'&&m.available===m.qrAvailable&&(!m.available||enabled===true)).length===1)&&enabled===methods.some(m=>m.available);
+}
+function sameCheckoutScope(a,b){return !!a&&!!b&&['propertyId','unitId','bookingType','packageId','rateType','checkIn','checkOut','totalAmount','currency'].every(k=>a[k]===b[k]);}
 // Server-validated quote, with no public payment acceptance until authorized activation.
 function showPaymentDemo(property,unit,details,back){
  if(!regalMaintenanceVerified||regalMaintenanceActive)return;
@@ -342,23 +347,43 @@ function showPaymentDemo(property,unit,details,back){
  summary.append(element('h3','',details.name),element('p','',details.checkIn+' · '+details.rateLabel),element('small','','Current server-validated amount'),element('div','checkout-amount',money(details.total)));
  dialogBody.append(summary);
  const notice=element('div','booking-summary');notice.setAttribute('role','status');
- notice.append(element('h3','','Online payments unavailable'),element('p','','Your rate and schedule were checked. You can send a booking request for owner approval without paying online. Do not send money through this page.'));
+ notice.append(element('h3','',details.paymentAcceptanceEnabled?'Payment QR availability':'Online payments unavailable'),element('p','',details.paymentAcceptanceEnabled?'Your quote is not a reservation or payment confirmation. Confirm the payment arrangement with the property owner.':'Your rate and schedule were checked. You can send a booking request for owner approval without paying online. Do not send money through this page.'));
  dialogBody.append(notice);
- const methodButtons=[];
+ const methodButtons=[];let methodRequest=0;let qrController=null;
  const methodInfo=element('div','booking-summary');methodInfo.hidden=true;methodInfo.setAttribute('role','status');
  for(const option of details.paymentMethods){
   const method=option.paymentType;
   const btn=element('button','stay-option');btn.type='button';btn.setAttribute('aria-pressed','false');
   const mark=element('span','payment-method-mark',method==='GCash'?'G':method==='Maya'?'M':'B');mark.dataset.method=method;mark.setAttribute('aria-hidden','true');
-  const left=element('div');left.append(element('strong','',method),element('small','','View payment availability'));btn.append(mark,left,element('span','stay-arrow','›'));
+  const left=element('div');left.append(element('strong','',method),element('small','',option.qrAvailable?'View merchant QR':'View payment availability'));btn.append(mark,left,element('span','stay-arrow','›'));
   methodButtons.push(btn);
-  btn.onclick=()=>{
+  btn.onclick=async()=>{
    if(bookingSubmissionInFlight||!regalMaintenanceVerified||regalMaintenanceActive)return;
+   const seq=++methodRequest;if(qrController)qrController.abort();
    methodButtons.forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
    const scope=details.paymentScope;
    const stay=scope.bookingType==='Hourly'?'Short-Term Stay':scope.bookingType==='Monthly'?'Long-Term Stay':'Booking Package · '+scope.rateType;
-   methodInfo.replaceChildren(element('h3','',method+' · Payment unavailable'),element('p','',stay+' · '+money(scope.totalAmount)),element('p','','Payment QR is not published. You may submit a booking request without payment. Do not transfer funds through this page.'));
    methodInfo.hidden=false;
+   const showUnavailable=()=>methodInfo.replaceChildren(element('h3','',method+' · Payment unavailable'),element('p','',stay+' · '+money(scope.totalAmount)),element('p','','No authorized payment QR is published for this quote. You may submit a booking request without payment.'));
+   if(!details.paymentAcceptanceEnabled||!option.qrAvailable){showUnavailable();return;}
+   methodInfo.replaceChildren(element('h3','',method+' · Loading QR…'),element('p','',stay+' · '+money(scope.totalAmount)));
+   const controller=new AbortController();qrController=controller;const timeout=setTimeout(()=>controller.abort(),25000);
+   const current=()=>seq===methodRequest&&methodInfo.isConnected&&!bookingSubmissionInFlight&&regalMaintenanceVerified&&!regalMaintenanceActive;
+   try{
+    const payload={action:'getPublicCheckoutQuote',propertyId:scope.propertyId,unitId:scope.unitId,bookingType:scope.bookingType,checkIn:scope.checkIn,paymentType:method};
+    if(scope.bookingType==='Package')payload.packageId=scope.packageId;
+    else if(scope.bookingType==='Hourly')payload.durationHours=details.request.durationHours;
+    else payload.durationMonths=details.request.durationMonths;
+    const res=await fetch(BOOKING_REQUEST_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload),redirect:'follow',signal:controller.signal});
+    if(!res.ok)throw new Error('QR unavailable');const q=await res.json();
+    if(!current())return;
+    if(q.success!==true||q.reservationCreated!==false||!sameCheckoutScope(q.paymentScope,scope)||!sameCheckoutScope(q,scope)||!validCheckoutMethods(q.paymentMethods,q.paymentAcceptanceEnabled)||q.paymentAcceptanceEnabled!==true){showUnavailable();return;}
+    const chosen=q.paymentMethods.find(m=>m.paymentType===method);const image=chosen&&chosen.qr;
+    if(!chosen||!chosen.qrAvailable||!image||!['image/png','image/jpeg'].includes(image.mimeType)||typeof image.base64Data!=='string'||!image.base64Data||image.base64Data.length>2796204||image.base64Data.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(image.base64Data)){showUnavailable();return;}
+    const img=element('img','checkout-payment-image');img.alt=method+' merchant QR';img.style.cssText='display:block;width:min(100%,250px);height:auto;margin:12px auto;object-fit:contain;background:#fff;border-radius:8px';
+    img.onerror=()=>{if(current())showUnavailable();};img.src='data:'+image.mimeType+';base64,'+image.base64Data;
+    methodInfo.replaceChildren(element('h3','',method+' · Merchant QR'),element('p','',stay+' · '+money(scope.totalAmount)),img,element('p','','Confirm arrangements with the property owner. A QR or booking request does not verify payment.'));
+   }catch(err){if(current())showUnavailable();}finally{clearTimeout(timeout);if(qrController===controller)qrController=null;}
   };
   dialogBody.append(btn);
  }
@@ -368,7 +393,7 @@ function showPaymentDemo(property,unit,details,back){
  const closeButton=checkoutButton('Close',closeDialog,false);
  const submit=checkoutButton('Submit booking request — no payment',async()=>{
   if(bookingSubmissionInFlight||submit.disabled||!regalMaintenanceVerified||regalMaintenanceActive)return;
-  bookingSubmissionInFlight=true;submit.disabled=true;backButton.disabled=true;closeButton.disabled=true;
+  ++methodRequest;if(qrController)qrController.abort();methodInfo.replaceChildren();methodInfo.hidden=true;bookingSubmissionInFlight=true;submit.disabled=true;backButton.disabled=true;closeButton.disabled=true;
   submit.textContent='Submitting request…';feedback.textContent='';
   const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),45000);
   let retryAllowed=false, completed=false;
